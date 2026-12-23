@@ -205,8 +205,11 @@
     // Multiplayer buttons
     $('btn-create-room').addEventListener('click', () => {
       SOUND.click();
-      connectWS(() => {
-        ws.send(JSON.stringify({ type: 'create_room', name: myName, avatar: myAvatar }));
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      connectWS(code, () => {
+        ws.send(JSON.stringify({ type: 'create_room', code, name: myName, avatar: myAvatar }));
       });
     });
     $('btn-join-room').addEventListener('click', () => {
@@ -216,7 +219,7 @@
         return;
       }
       SOUND.click();
-      connectWS(() => {
+      connectWS(code, () => {
         ws.send(JSON.stringify({ type: 'join_room', code, name: myName, avatar: myAvatar }));
       });
     });
@@ -341,14 +344,14 @@
   }
 
   // --- Multiplayer WebSocket ---
-  function connectWS(onOpen) {
-    if (ws && ws.readyState === 1) {
-      onOpen();
-      return;
+  function connectWS(roomCode, onOpen) {
+    if (ws) {
+      ws.close();
+      ws = null;
     }
-    if (ws) ws.close();
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    ws = new WebSocket(`${proto}//${location.host}`);
+    const qs = roomCode ? `?room=${encodeURIComponent(roomCode)}` : '';
+    ws = new WebSocket(`${proto}//${location.host}/ws${qs}`);
 
     ws.onopen = () => onOpen();
     ws.onerror = () => {

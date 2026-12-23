@@ -281,7 +281,8 @@ server.on('upgrade', (req, socket) => {
     }
 
     if (msg.type === 'create_room') {
-      const code = generateRoomCode();
+      const reqCode = String(msg.code || '').trim().toUpperCase().slice(0, 4);
+      const code = reqCode.length === 4 && !rooms.has(reqCode) ? reqCode : generateRoomCode();
       const member = {
         id: clientId,
         name: String(msg.name || '小富翁').slice(0, 16),

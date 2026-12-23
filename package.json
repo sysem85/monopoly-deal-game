@@ -4,7 +4,9 @@
   "description": "Cartoon kid-friendly Monopoly Deal web game with Single-Player AI and Online Multiplayer",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev:cf": "npx wrangler dev",
+    "deploy": "npx wrangler deploy"
   },
   "engines": {
     "node": ">=18.0.0"
