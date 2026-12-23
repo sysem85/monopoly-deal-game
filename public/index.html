@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎲 大富翁紙牌大作戰 | Monopoly Deal Kids</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <!-- Animated Cartoon Sky Background -->
+  <div class="sky-bg" aria-hidden="true">
+    <div class="cloud cloud-1">☁️</div>
+    <div class="cloud cloud-2">☁️</div>
+    <div class="cloud cloud-3">☁️</div>
+  </div>
+
+  <!-- Animation Overlays -->
+  <canvas id="fx-canvas"></canvas>
+  <div id="banner-layer"></div>
+  <div id="emoji-layer"></div>
+  <div id="toast-layer"></div>
+
+  <!-- ========== HOME SCREEN ========== -->
+  <section id="home-screen" class="screen">
+    <div class="top-bar">
+      <div class="brand-pill">🎲 Monopoly Deal Kids</div>
+      <div class="util-group">
+        <button id="btn-lang" class="btn btn-sm btn-yellow">🌐 繁中 / EN</button>
+        <button id="btn-sound" class="btn btn-sm">🔊 音效開</button>
+        <button id="btn-rules" class="btn btn-sm btn-blue">📖 點玩？</button>
+      </div>
+    </div>
+
+    <div class="home-wrap">
+      <div class="hero-box">
+        <h1 class="hero-title">
+          <span class="hero-bounce">🏰</span>
+          <span data-i18n="heroTitle">大富翁紙牌大作戰！</span>
+          <span class="hero-bounce">💰</span>
+        </h1>
+        <p class="hero-sub" data-i18n="heroSub">最快集齊 3 套完整彩色物業就贏！支援單人打 AI 同埋好友多人連線 ✨</p>
+      </div>
+
+      <!-- Player Profile -->
+      <div class="profile-card">
+        <h2 class="section-title">🌟 <span data-i18n="chooseProfile">第一步：揀你嘅名字同卡通角色</span></h2>
+        <div class="input-row">
+          <input id="player-name-input" class="cartoon-input" type="text" maxlength="14" value="小富翁" placeholder="輸入你嘅名字..." />
+        </div>
+        <div id="avatar-grid" class="avatar-grid"></div>
+      </div>
+
+      <!-- Modes -->
+      <div class="modes-grid">
+        <!-- Single Player -->
+        <div class="mode-card mode-card--solo">
+          <h2 class="section-title">👤 <span data-i18n="soloTitle">個人模式 (打可愛 AI)</span></h2>
+          <p class="modal-desc" data-i18n="soloDesc">隨時隨地即刻開局！同可愛動物電腦對手對戰 🐱🐶🐼</p>
+
+          <div><strong data-i18n="botCountLabel">對手數量：</strong></div>
+          <div id="bot-count-pills" class="option-pills">
+            <button class="pill-btn" data-bots="1">1 位 AI</button>
+            <button class="pill-btn active" data-bots="2">2 位 AI</button>
+            <button class="pill-btn" data-bots="3">3 位 AI</button>
+          </div>
+
+          <div><strong data-i18n="diffLabel">難度選擇：</strong></div>
+          <div id="diff-pills" class="option-pills">
+            <button class="pill-btn active" data-diff="easy">🐣 輕鬆開心</button>
+            <button class="pill-btn" data-diff="normal">🧠 聰明挑戰</button>
+          </div>
+
+          <button id="btn-start-solo" class="btn btn-lg btn-green" style="width: 100%;">
+            🚀 <span data-i18n="startSoloBtn">開始個人模式！</span>
+          </button>
+        </div>
+
+        <!-- Online Multiplayer -->
+        <div class="mode-card mode-card--multi">
+          <h2 class="section-title">🌐 <span data-i18n="multiTitle">多人連線模式 (2-4人)</span></h2>
+          <p class="modal-desc" data-i18n="multiDesc">開一間新房俾屋企人或者朋友輸入房間號碼一齊連線玩！🎉</p>
+
+          <button id="btn-create-room" class="btn btn-lg btn-pink" style="width: 100%; margin-bottom: 14px;">
+            🏠 <span data-i18n="createRoomBtn">開新房間 (做房主)</span>
+          </button>
+
+          <div class="input-row">
+            <input id="join-code-input" class="cartoon-input" style="flex: 1; text-transform: uppercase; letter-spacing: 3px;" maxlength="4" placeholder="房間號碼 e.g. K7M2" />
+            <button id="btn-join-room" class="btn btn-purple">🚪 <span data-i18n="joinRoomBtn">加入</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== MULTIPLAYER LOBBY SCREEN ========== -->
+  <section id="lobby-screen" class="screen hidden">
+    <div class="top-bar">
+      <button id="btn-leave-lobby" class="btn btn-sm">⬅️ 返回主頁</button>
+      <div class="brand-pill">🌐 多人連線房間</div>
+      <div class="util-group">
+        <button id="btn-copy-code" class="btn btn-sm btn-yellow">📋 複製房號</button>
+      </div>
+    </div>
+
+    <div class="home-wrap" style="text-align: center;">
+      <div class="profile-card">
+        <p style="margin: 0 0 8px; font-weight: 800;" data-i18n="shareCodeHint">把呢個房間號碼話俾朋友知，一齊入嚟玩：</p>
+        <div id="lobby-room-code" class="room-code-box">----</div>
+
+        <div id="lobby-players" class="lobby-players"></div>
+
+        <div id="lobby-host-controls" class="util-group" style="justify-content: center; margin-top: 12px;">
+          <button id="btn-add-bot" class="btn btn-blue">🤖 加 1 位 AI 機械人</button>
+          <button id="btn-start-multi" class="btn btn-lg btn-green">🚀 開始多人對戰！</button>
+        </div>
+        <p id="lobby-guest-wait" class="modal-desc hidden" style="margin-top: 14px;">⏳ 等待房主開始遊戲...</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== GAME SCREEN ========== -->
+  <section id="game-screen" class="screen hidden">
+    <div class="top-bar">
+      <div class="util-group">
+        <button id="btn-exit-game" class="btn btn-sm">🏠 主頁</button>
+        <div id="game-room-badge" class="brand-pill hidden">🔑 房號: ----</div>
+      </div>
+      <div class="util-group">
+        <button id="btn-game-rules" class="btn btn-sm btn-blue">📖 規則</button>
+        <button id="btn-game-sound" class="btn btn-sm">🔊 音效</button>
+        <button id="btn-game-lang" class="btn btn-sm btn-yellow">🌐 繁/EN</button>
+      </div>
+    </div>
+
+    <div class="game-layout">
+      <!-- Opponents -->
+      <div id="opponents-row" class="opponents-row"></div>
+
+      <!-- Center Arena -->
+      <div class="center-arena">
+        <div class="deck-zone">
+          <div class="deck-pile">
+            <div style="font-size: 1.7rem;">🃏</div>
+            <div id="deck-count">0</div>
+            <div style="font-size: 0.65rem;">牌庫</div>
+          </div>
+          <div id="discard-pile" class="discard-pile">
+            <div style="font-size: 1.5rem;">🗑️</div>
+            <div>棄牌堆</div>
+          </div>
+        </div>
+
+        <div class="turn-center">
+          <div id="turn-who" class="turn-who">準備中...</div>
+          <div id="moves-stars" class="moves-stars"></div>
+          <div class="util-group" style="justify-content: center;">
+            <button id="btn-end-turn" class="btn btn-orange">⏭️ 完結回合</button>
+          </div>
+        </div>
+
+        <div id="log-box" class="log-box"></div>
+      </div>
+
+      <!-- My Board + Hand -->
+      <div id="my-board" class="player-board player-board--me">
+        <div class="player-header">
+          <div class="player-ident">
+            <span id="my-avatar" class="avatar-badge">🐱</span>
+            <span id="my-name">我</span>
+          </div>
+          <div id="my-stats" class="stats-badges"></div>
+        </div>
+
+        <div id="my-props" class="props-strip"></div>
+        <div id="my-bank-chips" class="bank-chips"></div>
+
+        <div class="hand-header">
+          <strong>🖐️ <span data-i18n="myHandLabel">我嘅手牌（撳卡片出牌！）</span></strong>
+          <div id="emoji-bar" class="emoji-bar"></div>
+        </div>
+        <div id="my-hand" class="hand-fan"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== MODAL CONTAINER ========== -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div id="modal-card" class="modal-card"></div>
+  </div>
+
+  <script src="/js/cards.js"></script>
+  <script src="/js/engine.js"></script>
+  <script src="/js/sound.js"></script>
+  <script src="/js/animations.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

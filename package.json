@@ -1,0 +1,12 @@
+{
+  "name": "monopoly-deal-kids",
+  "version": "1.0.0",
+  "description": "Cartoon kid-friendly Monopoly Deal web game with Single-Player AI and Online Multiplayer",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
