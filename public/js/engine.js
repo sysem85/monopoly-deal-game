@@ -73,12 +73,12 @@
     // Apply starting Hero Powers
     if (heroMode) {
       for (const pl of players) {
-        if (pl.heroId === 'cat') {
-          pl.bank.push(makeBonusCoin(3, 'cat'));
-        } else if (pl.heroId === 'unicorn') {
+        if (pl.heroId === 'pikachu') {
+          pl.bank.push(makeBonusCoin(3, 'pikachu'));
+        } else if (pl.heroId === 'eevee') {
           const idx = deck.findIndex((c) => c.type === 'wildcard' && c.isRainbow);
           if (idx !== -1) pl.hand.push(deck.splice(idx, 1)[0]);
-        } else if (pl.heroId === 'frog') {
+        } else if (pl.heroId === 'snorlax') {
           const idx = deck.findIndex((c) => c.type === 'action' && c.action === 'just_say_no');
           if (idx !== -1) pl.hand.push(deck.splice(idx, 1)[0]);
         }
@@ -281,13 +281,13 @@
     state.maxPlays = state.activeRoundEvent === 'turbo_4' ? 4 : 3;
     state.playsLeft = state.maxPlays;
 
-    // Dog Hero Power: +$1M allowance if Bank < $3M
+    // Squirtle Hero Power: +$1M allowance if Bank < $3M
     let heroNoteZh = '';
     let heroNoteEn = '';
-    if (state.options && state.options.heroMode && p.heroId === 'dog' && getBankTotal(p) < 3) {
-      p.bank.push(makeBonusCoin(1, 'dog'));
-      heroNoteZh = '（🐶 技能送 $1M！）';
-      heroNoteEn = ' (🐶 Hero +$1M!)';
+    if (state.options && state.options.heroMode && p.heroId === 'squirtle' && getBankTotal(p) < 3) {
+      p.bank.push(makeBonusCoin(1, 'squirtle'));
+      heroNoteZh = '（💧 車厘龜技能送 $1M！）';
+      heroNoteEn = ' (💧 Squirtle +$1M!)';
     }
 
     const drawCount = p.hand.length === 0 ? 5 : 2;
@@ -327,8 +327,8 @@
           playerId: p.id,
           sets,
           emoji: '🏆',
-          logZh: `🏆 恭喜 ${p.avatar} ${p.name} 集齊 3 套完整物業，成為超級大富翁！`,
-          logEn: `🏆 ${p.avatar} ${p.name} collected 3 full property sets and WINS!`,
+          logZh: `🏆 恭喜 ${p.avatar} ${p.name} 收服 3 套完整屬性道館，成為寶可夢聯盟冠軍！`,
+          logEn: `🏆 ${p.avatar} ${p.name} conquered 3 Elemental Gyms and is the Pokémon Champion!`,
         });
         return true;
       }
@@ -439,11 +439,11 @@
           actorId: actor.id,
           targetId: target.id,
           color,
-          emoji: '💥',
-          bannerZh: `💥 超級搶地王！搶走 ${info.nameZh}全套！`,
-          bannerEn: `💥 DEAL BREAKER! Stole ${info.nameEn} set!`,
-          logZh: `💥 ${actor.avatar} ${actor.name} 搶走咗 ${target.avatar} ${target.name} 嘅整套${info.nameZh}物業！`,
-          logEn: `💥 ${actor.avatar} ${actor.name} stole ${target.avatar} ${target.name}'s ${info.nameEn} set!`,
+          emoji: '🟣',
+          bannerZh: `🟣 大師球收服成功！奪走${info.nameZh}全套！`,
+          bannerEn: `🟣 MASTER BALL! Captured ${info.nameEn} Gym!`,
+          logZh: `🟣 ${actor.avatar} ${actor.name} 用大師球收服咗 ${target.avatar} ${target.name} 嘅整套${info.nameZh}道館！`,
+          logEn: `🟣 ${actor.avatar} ${actor.name} captured ${target.avatar} ${target.name}'s ${info.nameEn} Gym!`,
         });
         checkWinner(state);
       }
@@ -466,11 +466,11 @@
           actorId: actor.id,
           targetId: target.id,
           card: removed.card,
-          emoji: '🦊',
-          bannerZh: `🦊 偷偷摸地成功！`,
-          bannerEn: `🦊 SLY DEAL!`,
-          logZh: `🦊 ${actor.avatar} ${actor.name} 偷走咗 ${target.avatar} ${target.name} 嘅「${removed.card.nameZh}」！`,
-          logEn: `🦊 ${actor.avatar} ${actor.name} stole ${removed.card.nameEn} from ${target.avatar} ${target.name}!`,
+          emoji: '🚀',
+          bannerZh: `🚀 火箭兵團偷襲成功！`,
+          bannerEn: `🚀 TEAM ROCKET STOLE IT!`,
+          logZh: `🚀 ${actor.avatar} ${actor.name} 偷走咗 ${target.avatar} ${target.name} 嘅「${removed.card.nameZh}」！`,
+          logEn: `🚀 ${actor.avatar} ${actor.name} stole ${removed.card.nameEn} from ${target.avatar} ${target.name}!`,
         });
         checkWinner(state);
       }
@@ -631,8 +631,8 @@
         rent *= 2;
         doubled = true;
       }
-      // Dino Hero Power: +$1M rent bonus
-      if (state.options && state.options.heroMode && player.heroId === 'dino') {
+      // Charmander Hero Power: +$1M rent bonus
+      if (state.options && state.options.heroMode && player.heroId === 'charmander') {
         rent += 1;
       }
       // Mystery Wheel: Half-Price Rent Day
@@ -678,17 +678,17 @@
         player.hand.splice(cardIdx, 1);
         state.discardPile.push(card);
         state.playsLeft -= 1;
-        const passGoCount = state.options && state.options.heroMode && player.heroId === 'rabbit' ? 3 : 2;
+        const passGoCount = state.options && state.options.heroMode && player.heroId === 'jigglypuff' ? 3 : 2;
         const drawn = drawCards(state, player, passGoCount);
         pushEvent(state, {
           type: 'pass_go',
           playerId: player.id,
           drawCount: drawn.length,
-          emoji: '🎁',
-          bannerZh: `🎁 經過起點！抽 ${drawn.length} 張牌！`,
-          bannerEn: `🎁 PASS GO! +${drawn.length} Cards!`,
-          logZh: `🎁 ${player.avatar} ${player.name} 用咗「經過起點」，抽多 ${drawn.length} 張牌${passGoCount === 3 ? '（🐰 兔仔技能 +1！）' : ''}！`,
-          logEn: `🎁 ${player.avatar} ${player.name} played Pass Go and drew ${drawn.length} cards${passGoCount === 3 ? ' (🐰 Hero +1!)' : ''}!`,
+          emoji: '🏥',
+          bannerZh: `🏥 精靈中心補血！抽 ${drawn.length} 張牌！`,
+          bannerEn: `🏥 POKÉ CENTER! +${drawn.length} Cards!`,
+          logZh: `🏥 ${player.avatar} ${player.name} 去咗精靈中心，抽多 ${drawn.length} 張牌${passGoCount === 3 ? '（🎀 波波球技能 +1！）' : ''}！`,
+          logEn: `🏥 ${player.avatar} ${player.name} visited Poké Center and drew ${drawn.length} cards${passGoCount === 3 ? ' (🎀 Jigglypuff +1!)' : ''}!`,
         });
         return { ok: true };
       }
@@ -776,7 +776,7 @@
         player.hand.splice(cardIdx, 1);
         state.discardPile.push(card);
         state.playsLeft -= 1;
-        if (state.options && state.options.heroMode && player.heroId === 'fox') drawCards(state, player, 1);
+        if (state.options && state.options.heroMode && player.heroId === 'gengar') drawCards(state, player, 1);
         pushEvent(state, {
           type: 'debt_collector',
           playerId: player.id,
@@ -845,7 +845,7 @@
         player.hand.splice(cardIdx, 1);
         state.discardPile.push(card);
         state.playsLeft -= 1;
-        if (state.options && state.options.heroMode && player.heroId === 'fox') drawCards(state, player, 1);
+        if (state.options && state.options.heroMode && player.heroId === 'gengar') drawCards(state, player, 1);
         pushEvent(state, {
           type: 'sly_deal',
           playerId: player.id,
@@ -881,7 +881,7 @@
         player.hand.splice(cardIdx, 1);
         state.discardPile.push(card);
         state.playsLeft -= 1;
-        if (state.options && state.options.heroMode && player.heroId === 'fox') drawCards(state, player, 1);
+        if (state.options && state.options.heroMode && player.heroId === 'gengar') drawCards(state, player, 1);
         pushEvent(state, {
           type: 'forced_deal',
           playerId: player.id,
@@ -983,11 +983,11 @@
         type: 'just_say_no_used',
         playerId: responder.id,
         chainCount: p.chainCount,
-        emoji: '🛑',
-        bannerZh: `🛑 ${responder.name}：唔制！JUST SAY NO!`,
-        bannerEn: `🛑 ${responder.name}: JUST SAY NO!`,
-        logZh: `🛑 ${responder.avatar} ${responder.name} 出咗「唔制！Just Say No」！`,
-        logEn: `🛑 ${responder.avatar} ${responder.name} played JUST SAY NO!`,
+        emoji: '🛡️',
+        bannerZh: `🛡️ ${responder.name} 使出「守住！Protect！」`,
+        bannerEn: `🛡️ ${responder.name} used PROTECT!`,
+        logZh: `🛡️ ${responder.avatar} ${responder.name} 使出「守住！Protect」擋住攻擊！`,
+        logEn: `🛡️ ${responder.avatar} ${responder.name} used PROTECT!`,
       });
 
       if (other && hasJustSayNo(other)) {
@@ -1090,7 +1090,7 @@
     const player = getCurrentPlayer(state);
     if (!player || player.id !== playerId) return { ok: false, error: 'Not your turn' };
 
-    const handLimit = state.options && state.options.heroMode && player.heroId === 'panda' ? 9 : 7;
+    const handLimit = state.options && state.options.heroMode && player.heroId === 'bulbasaur' ? 9 : 7;
     if (player.hand.length > handLimit) {
       state.pending = {
         type: 'discard',

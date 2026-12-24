@@ -1,12 +1,12 @@
 {
-  "name": "大富翁紙牌大作戰 | Monopoly Deal Kids",
-  "short_name": "大富翁紙牌",
-  "description": "卡通風格小朋友大富翁紙牌遊戲！支援單人打 AI（可離線玩）同多人連線對戰！",
+  "name": "寶可夢紙牌大作戰 | Poké Deal Kids",
+  "short_name": "寶可夢紙牌",
+  "description": "寶可夢主題聯名 Monopoly Deal 卡通紙牌遊戲！支援單人打 AI（可離線玩）同多人連線對戰！",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#9bf6ff",
-  "theme_color": "#ffd166",
+  "background_color": "#fff3b0",
+  "theme_color": "#ffcb05",
   "orientation": "any",
   "categories": ["games", "kids", "entertainment"],
   "icons": [

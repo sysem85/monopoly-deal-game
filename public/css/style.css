@@ -25,7 +25,7 @@ body {
   margin: 0;
   font-family: 'Fredoka', 'Nunito', 'Microsoft JhengHei', 'PingFang HK', 'Noto Sans TC', system-ui, sans-serif;
   color: var(--ink);
-  background: linear-gradient(160deg, #9bf6ff 0%, #caffbf 52%, #fdffb6 100%);
+  background: linear-gradient(155deg, #fff3b0 0%, #9bf6ff 48%, #caffbf 100%);
   min-height: 100vh;
   overflow-x: hidden;
 }
@@ -197,6 +197,19 @@ body {
   font-size: 1.05rem;
   font-weight: 600;
   color: #4a4e69;
+}
+.brand-pill--poke {
+  background: linear-gradient(90deg, #ee1515 0%, #ff595e 45%, #ffcb05 100%);
+  color: #fff;
+  text-shadow: 0 2px 0 var(--ink);
+}
+.hero-box--poke {
+  border-top: 12px solid #ee1515;
+  background: linear-gradient(180deg, #fffdf5 0%, #fff8d6 100%);
+}
+.hero-box--poke .hero-title {
+  color: #2a4494;
+  text-shadow: 3px 3px 0 #ffcb05;
 }
 .hero-bounce {
   display: inline-block;

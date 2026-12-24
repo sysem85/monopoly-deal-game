@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>🎲 大富翁紙牌大作戰 | Monopoly Deal Kids</title>
+  <title>⚡ 寶可夢紙牌大作戰 | Poké Deal Kids</title>
   <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="theme-color" content="#ffd166" />
+  <meta name="theme-color" content="#ffcb05" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="大富翁紙牌" />
+  <meta name="apple-mobile-web-app-title" content="寶可夢紙牌" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
   <link rel="stylesheet" href="/css/style.css" />
@@ -16,9 +16,9 @@
 <body>
   <!-- Animated Cartoon Sky Background -->
   <div class="sky-bg" aria-hidden="true">
-    <div class="cloud cloud-1">☁️</div>
-    <div class="cloud cloud-2">☁️</div>
-    <div class="cloud cloud-3">☁️</div>
+    <div class="cloud cloud-1">🔴</div>
+    <div class="cloud cloud-2">⚡</div>
+    <div class="cloud cloud-3">✨</div>
   </div>
 
   <!-- Animation Overlays -->
@@ -30,7 +30,7 @@
   <!-- ========== HOME SCREEN ========== -->
   <section id="home-screen" class="screen">
     <div class="top-bar">
-      <div class="brand-pill">🎲 Monopoly Deal Kids</div>
+      <div class="brand-pill brand-pill--poke">🔴 Poké Deal Kids ⚡</div>
       <div class="util-group">
         <button id="btn-install" class="btn btn-sm btn-green hidden">📲 安裝 App</button>
         <button id="btn-leaderboard" class="btn btn-sm btn-orange">🏆 排行榜</button>
@@ -42,20 +42,20 @@
     </div>
 
     <div class="home-wrap">
-      <div class="hero-box">
+      <div class="hero-box hero-box--poke">
         <h1 class="hero-title">
-          <span class="hero-bounce">🏰</span>
-          <span data-i18n="heroTitle">大富翁紙牌大作戰！</span>
-          <span class="hero-bounce">💰</span>
+          <span class="hero-bounce">⚡</span>
+          <span data-i18n="heroTitle">寶可夢紙牌大作戰！</span>
+          <span class="hero-bounce">🔴</span>
         </h1>
-        <p class="hero-sub" data-i18n="heroSub">最快集齊 3 套完整彩色物業就贏！支援單人打 AI 同埋好友多人連線 ✨</p>
+        <p class="hero-sub" data-i18n="heroSub">最快收服 3 套完整屬性道館就成為聯盟冠軍！支援單人打 AI 同多人連線 ✨</p>
       </div>
 
       <!-- Player Profile -->
       <div class="profile-card">
-        <h2 class="section-title">🌟 <span data-i18n="chooseProfile">第一步：揀你嘅名字同卡通角色</span></h2>
+        <h2 class="section-title">🌟 <span data-i18n="chooseProfile">第一步：揀你嘅訓練家名字同拍檔寶可夢</span></h2>
         <div class="input-row">
-          <input id="player-name-input" class="cartoon-input" type="text" maxlength="14" value="小富翁" placeholder="輸入你嘅名字..." />
+          <input id="player-name-input" class="cartoon-input" type="text" maxlength="14" value="小智訓練家" placeholder="輸入你嘅名字..." />
         </div>
         <div id="avatar-grid" class="avatar-grid"></div>
       </div>
