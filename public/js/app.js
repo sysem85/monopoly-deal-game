@@ -14,6 +14,7 @@
   let soloDiff = 'easy';
   let soloHeroMode = true;
   let soloMysteryMode = true;
+  let soloExpansionMode = true;
   let soloTimerSec = 0; // 0 | 30 | 45
 
   let mode = null; // 'solo' | 'multi'
@@ -177,11 +178,14 @@
     const updateSoloToggleUI = () => {
       const hBtn = $('toggle-solo-hero');
       const mBtn = $('toggle-solo-mystery');
+      const eBtn = $('toggle-solo-expansion');
       const tBtn = $('toggle-solo-timer');
       hBtn.classList.toggle('active', soloHeroMode);
       hBtn.textContent = lang === 'zh' ? `🦄 角色技能: ${soloHeroMode ? '開' : '關'}` : `🦄 Hero Powers: ${soloHeroMode ? 'ON' : 'OFF'}`;
       mBtn.classList.toggle('active', soloMysteryMode);
       mBtn.textContent = lang === 'zh' ? `🎡 幸運轉盤: ${soloMysteryMode ? '開' : '關'}` : `🎡 Mystery Wheel: ${soloMysteryMode ? 'ON' : 'OFF'}`;
+      eBtn.classList.toggle('active', soloExpansionMode);
+      eBtn.textContent = lang === 'zh' ? `📦 擴充包: ${soloExpansionMode ? '開' : '關'}` : `📦 Expansion: ${soloExpansionMode ? 'ON' : 'OFF'}`;
       tBtn.classList.toggle('active', soloTimerSec > 0);
       tBtn.textContent =
         soloTimerSec === 0
@@ -198,6 +202,11 @@
       soloMysteryMode = !soloMysteryMode;
       updateSoloToggleUI();
     });
+    $('toggle-solo-expansion').addEventListener('click', () => {
+      SOUND.click();
+      soloExpansionMode = !soloExpansionMode;
+      updateSoloToggleUI();
+    });
     $('toggle-solo-timer').addEventListener('click', () => {
       SOUND.click();
       soloTimerSec = soloTimerSec === 0 ? 30 : soloTimerSec === 30 ? 45 : 0;
@@ -209,19 +218,25 @@
     $('toggle-multi-hero').addEventListener('click', () => {
       if (!currentRoom || currentRoom.hostId !== myPlayerId) return;
       SOUND.click();
-      const s = currentRoom.settings || { heroMode: true, mysteryMode: true, turnTimerSec: 30 };
+      const s = currentRoom.settings || { heroMode: true, mysteryMode: true, expansionMode: true, turnTimerSec: 30 };
       ws.send(JSON.stringify({ type: 'update_settings', heroMode: !s.heroMode }));
     });
     $('toggle-multi-mystery').addEventListener('click', () => {
       if (!currentRoom || currentRoom.hostId !== myPlayerId) return;
       SOUND.click();
-      const s = currentRoom.settings || { heroMode: true, mysteryMode: true, turnTimerSec: 30 };
+      const s = currentRoom.settings || { heroMode: true, mysteryMode: true, expansionMode: true, turnTimerSec: 30 };
       ws.send(JSON.stringify({ type: 'update_settings', mysteryMode: !s.mysteryMode }));
+    });
+    $('toggle-multi-expansion').addEventListener('click', () => {
+      if (!currentRoom || currentRoom.hostId !== myPlayerId) return;
+      SOUND.click();
+      const s = currentRoom.settings || { heroMode: true, mysteryMode: true, expansionMode: true, turnTimerSec: 30 };
+      ws.send(JSON.stringify({ type: 'update_settings', expansionMode: !s.expansionMode }));
     });
     $('toggle-multi-timer').addEventListener('click', () => {
       if (!currentRoom || currentRoom.hostId !== myPlayerId) return;
       SOUND.click();
-      const s = currentRoom.settings || { heroMode: true, mysteryMode: true, turnTimerSec: 30 };
+      const s = currentRoom.settings || { heroMode: true, mysteryMode: true, expansionMode: true, turnTimerSec: 30 };
       const next = s.turnTimerSec === 0 ? 30 : s.turnTimerSec === 30 ? 45 : 0;
       ws.send(JSON.stringify({ type: 'update_settings', turnTimerSec: next }));
     });
@@ -433,6 +448,7 @@
       aiDifficulty: soloDiff,
       heroMode: soloHeroMode,
       mysteryMode: soloMysteryMode,
+      expansionMode: soloExpansionMode,
       turnTimerSec: soloTimerSec,
     });
     $('game-room-badge').classList.add('hidden');
@@ -589,20 +605,23 @@
     $('lobby-guest-wait').classList.toggle('hidden', isHost);
 
     // Sync room settings pills
-    const s = currentRoom.settings || { heroMode: true, mysteryMode: true, turnTimerSec: 30 };
+    const s = currentRoom.settings || { heroMode: true, mysteryMode: true, expansionMode: true, turnTimerSec: 30 };
     const mh = $('toggle-multi-hero');
     const mm = $('toggle-multi-mystery');
+    const me = $('toggle-multi-expansion');
     const mt = $('toggle-multi-timer');
     mh.classList.toggle('active', s.heroMode);
     mh.textContent = lang === 'zh' ? `🦄 角色技能: ${s.heroMode ? '開' : '關'}` : `🦄 Hero: ${s.heroMode ? 'ON' : 'OFF'}`;
     mm.classList.toggle('active', s.mysteryMode);
     mm.textContent = lang === 'zh' ? `🎡 幸運轉盤: ${s.mysteryMode ? '開' : '關'}` : `🎡 Wheel: ${s.mysteryMode ? 'ON' : 'OFF'}`;
+    me.classList.toggle('active', s.expansionMode !== false);
+    me.textContent = lang === 'zh' ? `📦 擴充包: ${s.expansionMode !== false ? '開' : '關'}` : `📦 Expansion: ${s.expansionMode !== false ? 'ON' : 'OFF'}`;
     mt.classList.toggle('active', s.turnTimerSec > 0);
     mt.textContent =
       s.turnTimerSec === 0
         ? lang === 'zh' ? '⏱️ 限時: 關' : '⏱️ Timer: OFF'
         : lang === 'zh' ? `⏱️ 限時: ${s.turnTimerSec}秒` : `⏱️ Timer: ${s.turnTimerSec}s`;
-    [mh, mm, mt].forEach((b) => (b.disabled = !isHost));
+    [mh, mm, me, mt].forEach((b) => (b.disabled = !isHost));
 
     const container = $('lobby-players');
     container.innerHTML = '';
@@ -1145,8 +1164,8 @@
 
     // 5. Action Cards
     if (card.type === 'action') {
-      // Simple direct actions: pass_go, birthday
-      if (card.action === 'pass_go' || card.action === 'birthday') {
+      // Simple direct actions: pass_go, birthday, free_parking, chance
+      if (card.action === 'pass_go' || card.action === 'birthday' || card.action === 'free_parking' || card.action === 'chance') {
         openModal(`
           <h3 class="modal-title">${title}</h3>
           <p class="modal-desc">${desc}</p>
@@ -1168,13 +1187,17 @@
         return;
       }
 
-      // Just Say No or Double Rent (bankable only on your own turn directly)
-      if (card.action === 'just_say_no' || card.action === 'double_rent') {
+      // Just Say No / Reflect / Double Rent (bankable only on your own turn directly)
+      if (card.action === 'just_say_no' || card.action === 'reflect' || card.action === 'double_rent') {
         const tip =
           card.action === 'just_say_no'
             ? lang === 'zh'
-              ? '提示：留喺手度可以隨時擋對手攻擊！或者存入銀行當 $4M 用。'
-              : 'Tip: Keep in hand to block opponent attacks! Or Bank it for $4M.'
+              ? '提示：留喺手度可以隨時用「守住」擋對手攻擊！或者存入銀行當 $4M 用。'
+              : 'Tip: Keep in hand to Protect against opponent attacks! Or Bank it for $4M.'
+            : card.action === 'reflect'
+            ? lang === 'zh'
+              ? '提示：留喺手度，對手攻擊你嗰陣可以將招式直接反彈返俾佢！或者存入銀行當 $4M 用。'
+              : 'Tip: Keep in hand to bounce opponent attacks RIGHT BACK! Or Bank it for $4M.'
             : lang === 'zh'
             ? '提示：撳「收租牌」嗰陣可以一齊勾選使用！或者存入銀行當 $1M 用。'
             : 'Tip: Combine with a Rent card when playing Rent! Or Bank it for $1M.';
@@ -1231,6 +1254,37 @@
           b.onclick = () => {
             closeModal();
             dispatchAction('play_card', { cardUid: card.uid, opts: { mode: 'action', color: b.dataset.c } });
+          };
+        });
+        return;
+      }
+
+      // Jail (Jigglypuff Sing - Skip Turn)
+      if (card.action === 'jail') {
+        openModal(`
+          <h3 class="modal-title">${title}</h3>
+          <p class="modal-desc">${lang === 'zh' ? '揀 1 位對手催眠，令佢下個回合跳過：' : 'Pick 1 opponent to skip their next turn:'}</p>
+          <div class="choice-grid">
+            ${opponents
+              .map(
+                (o) => `<button class="choice-item" data-t="${o.id}">${o.avatar} ${o.name}<br/>🏆 ${ENGINE.getCompleteSets(o).length}/3</button>`
+              )
+              .join('')}
+          </div>
+          <div class="modal-actions">
+            <button class="btn" id="m-cancel">${t('cancel')}</button>
+            <button class="btn btn-yellow" id="m-bank">🏦 ${lang === 'zh' ? `存銀行 ($${card.value}M)` : `Bank ($${card.value}M)`}</button>
+          </div>
+        `);
+        $('m-cancel').onclick = closeModal;
+        $('m-bank').onclick = () => {
+          closeModal();
+          dispatchAction('play_card', { cardUid: card.uid, opts: { mode: 'bank' } });
+        };
+        $('modal-card').querySelectorAll('[data-t]').forEach((b) => {
+          b.onclick = () => {
+            closeModal();
+            dispatchAction('play_card', { cardUid: card.uid, opts: { mode: 'action', targetId: b.dataset.t } });
           };
         });
         return;
@@ -1476,26 +1530,37 @@
     const p = gameState.pending;
     if (!p) return;
 
-    // 1. Just Say No
+    // 1. Just Say No / Wobbuffet Reflect
     if (p.type === 'just_say_no' && p.responderId === myPlayerId) {
       const payload = p.actionPayload;
       const reason = lang === 'zh' ? payload.reasonZh : payload.reasonEn;
+      const canProtect = p.canProtect !== false;
+      const canReflect = !!p.canReflect && p.chainCount === 0;
       openModal(`
-        <h3 class="modal-title">🛑 ${lang === 'zh' ? '要用「唔制！Just Say No」嗎？' : 'Play JUST SAY NO!?'}</h3>
+        <h3 class="modal-title">🛡️ ${lang === 'zh' ? '要發動防禦／反彈卡嗎？' : 'Use Protect or Reflect?'}</h3>
         <p class="modal-desc">${reason}</p>
         <div class="modal-actions" style="justify-content:center;">
           <button class="btn btn-lg" id="jsn-no">😅 ${lang === 'zh' ? '唔用，接受' : 'Let it happen'}</button>
-          <button class="btn btn-lg btn-pink" id="jsn-yes">🛑 ${lang === 'zh' ? '唔制！擋住佢！' : 'JUST SAY NO!'}</button>
+          ${canProtect ? `<button class="btn btn-lg btn-pink" id="jsn-yes">🛡️ ${lang === 'zh' ? '守住！Protect！' : 'PROTECT!'}</button>` : ''}
+          ${canReflect ? `<button class="btn btn-lg btn-purple" id="jsn-reflect">🪞 ${lang === 'zh' ? '果然翁反彈鏡！' : 'REFLECT BACK!'}</button>` : ''}
         </div>
       `);
       $('jsn-no').onclick = () => {
         closeModal();
         dispatchAction('respond_just_say_no', { useCard: false });
       };
-      $('jsn-yes').onclick = () => {
-        closeModal();
-        dispatchAction('respond_just_say_no', { useCard: true });
-      };
+      if ($('jsn-yes')) {
+        $('jsn-yes').onclick = () => {
+          closeModal();
+          dispatchAction('respond_just_say_no', { useCard: true });
+        };
+      }
+      if ($('jsn-reflect')) {
+        $('jsn-reflect').onclick = () => {
+          closeModal();
+          dispatchAction('respond_just_say_no', { useCard: 'reflect' });
+        };
+      }
       return;
     }
 

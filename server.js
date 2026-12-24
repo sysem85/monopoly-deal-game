@@ -332,7 +332,7 @@ server.on('upgrade', (req, socket) => {
         code,
         hostId: clientId,
         members: [member],
-        settings: { heroMode: true, mysteryMode: true, turnTimerSec: 30 },
+        settings: { heroMode: true, mysteryMode: true, expansionMode: true, turnTimerSec: 30 },
         scores: {},
         winRecorded: false,
         game: null,
@@ -400,6 +400,7 @@ server.on('upgrade', (req, socket) => {
       currentRoom.settings = {
         heroMode: msg.heroMode !== undefined ? !!msg.heroMode : currentRoom.settings.heroMode,
         mysteryMode: msg.mysteryMode !== undefined ? !!msg.mysteryMode : currentRoom.settings.mysteryMode,
+        expansionMode: msg.expansionMode !== undefined ? !!msg.expansionMode : currentRoom.settings.expansionMode,
         turnTimerSec: msg.turnTimerSec !== undefined ? Number(msg.turnTimerSec) : currentRoom.settings.turnTimerSec,
       };
       broadcastRoomLobby(currentRoom);
@@ -416,6 +417,7 @@ server.on('upgrade', (req, socket) => {
         aiDifficulty: msg.aiDifficulty || 'easy',
         heroMode: currentRoom.settings.heroMode,
         mysteryMode: currentRoom.settings.mysteryMode,
+        expansionMode: currentRoom.settings.expansionMode !== false,
         turnTimerSec: currentRoom.settings.turnTimerSec,
       });
       broadcastGameState(currentRoom);
@@ -448,7 +450,7 @@ server.on('upgrade', (req, socket) => {
       } else if (msg.action === 'flip_wildcard') {
         res = ENGINE.flipWildcard(g, clientId, msg.cardUid, msg.color);
       } else if (msg.action === 'respond_just_say_no') {
-        res = ENGINE.respondJustSayNo(g, clientId, !!msg.useCard);
+        res = ENGINE.respondJustSayNo(g, clientId, msg.useCard === 'reflect' ? 'reflect' : !!msg.useCard);
       } else if (msg.action === 'submit_payment') {
         res = ENGINE.submitPayment(g, clientId, msg.selectedUids || []);
       } else if (msg.action === 'end_turn') {

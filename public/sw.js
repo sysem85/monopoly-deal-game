@@ -1,5 +1,5 @@
 // Monopoly Deal Kids - Service Worker (PWA Offline Solo Mode + Auto-Update)
-const CACHE_NAME = 'monopoly-deal-kids-v4';
+const CACHE_NAME = 'monopoly-deal-kids-v5';
 const APP_SHELL = [
   '/',
   '/index.html',

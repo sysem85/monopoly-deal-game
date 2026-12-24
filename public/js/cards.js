@@ -239,7 +239,7 @@
     },
   };
 
-  function createDeck() {
+  function createDeck(options = {}) {
     let uid = 1;
     const deck = [];
     const push = (card, count = 1) => {
@@ -562,6 +562,74 @@
       },
       3
     );
+
+    // 6. Optional Expansion Pack Cards (9 cards)
+    if (options.expansionMode) {
+      push(
+        {
+          type: 'action',
+          action: 'jail',
+          isExpansion: true,
+          value: 3,
+          nameZh: '胖丁催眠曲（暫停）',
+          nameEn: 'Jigglypuff Sing (Skip)',
+          descZh: '揀 1 位對手催眠，令佢下個回合跳過！💤',
+          descEn: 'Put 1 opponent to sleep — they skip their next turn! 💤',
+          emoji: '💤',
+          accent: '#FF6B9D',
+          bg: '#FFE3F1',
+        },
+        2
+      );
+      push(
+        {
+          type: 'action',
+          action: 'free_parking',
+          isExpansion: true,
+          value: 2,
+          nameZh: '免費泊車尋寶！',
+          nameEn: 'Free Parking Treasure',
+          descZh: '直接從棄牌堆執返最頂 2 張牌入手牌（唔夠就抽牌）！🅿️',
+          descEn: 'Grab the top 2 cards from the Discard Pile into your hand! 🅿️',
+          emoji: '🅿️',
+          accent: '#0096C7',
+          bg: '#E0F7FA',
+        },
+        2
+      );
+      push(
+        {
+          type: 'action',
+          action: 'chance',
+          isExpansion: true,
+          value: 2,
+          nameZh: '大木博士神秘機會！',
+          nameEn: 'Prof. Oak Chance!',
+          descZh: '隨機觸發超正驚喜（+$4M、抽3張、全場收$2M、或送百變怪🌈）！',
+          descEn: 'Trigger a random surprise (+$4M, Draw 3, Collect $2M, or Ditto 🌈)!',
+          emoji: '❓',
+          accent: '#F59F00',
+          bg: '#FFF3BF',
+        },
+        3
+      );
+      push(
+        {
+          type: 'action',
+          action: 'reflect',
+          isExpansion: true,
+          value: 4,
+          nameZh: '果然翁反彈鏡！',
+          nameEn: 'Wobbuffet Reflect!',
+          descZh: '將對手打向你嘅收租／追數／催眠直接反彈返俾佢！🪞',
+          descEn: 'Bounce an opponent attack or rent RIGHT BACK at them! 🪞',
+          emoji: '🪞',
+          accent: '#3A86FF',
+          bg: '#DBEAFE',
+        },
+        2
+      );
+    }
 
     return deck;
   }

@@ -181,7 +181,7 @@ export class GameRoom extends DurableObject {
         code: roomCode,
         hostId: clientId,
         members: [member],
-        settings: { heroMode: true, mysteryMode: true, turnTimerSec: 30 },
+        settings: { heroMode: true, mysteryMode: true, expansionMode: true, turnTimerSec: 30 },
         scores: {},
         winRecorded: false,
         game: null,
@@ -242,10 +242,11 @@ export class GameRoom extends DurableObject {
     }
 
     if (msg.type === 'update_settings' && this.room.hostId === clientId && !this.room.game) {
-      const cur = this.room.settings || { heroMode: true, mysteryMode: true, turnTimerSec: 30 };
+      const cur = this.room.settings || { heroMode: true, mysteryMode: true, expansionMode: true, turnTimerSec: 30 };
       this.room.settings = {
         heroMode: msg.heroMode !== undefined ? !!msg.heroMode : cur.heroMode,
         mysteryMode: msg.mysteryMode !== undefined ? !!msg.mysteryMode : cur.mysteryMode,
+        expansionMode: msg.expansionMode !== undefined ? !!msg.expansionMode : cur.expansionMode,
         turnTimerSec: msg.turnTimerSec !== undefined ? Number(msg.turnTimerSec) : cur.turnTimerSec,
       };
       await this._persist();
@@ -262,12 +263,13 @@ export class GameRoom extends DurableObject {
         });
         return;
       }
-      const s = this.room.settings || { heroMode: true, mysteryMode: true, turnTimerSec: 30 };
+      const s = this.room.settings || { heroMode: true, mysteryMode: true, expansionMode: true, turnTimerSec: 30 };
       this.room.winRecorded = false;
       this.room.game = ENGINE.createGame(this.room.members, {
         aiDifficulty: msg.aiDifficulty || 'easy',
         heroMode: s.heroMode,
         mysteryMode: s.mysteryMode,
+        expansionMode: s.expansionMode !== false,
         turnTimerSec: s.turnTimerSec,
       });
       await this._persist();
@@ -296,7 +298,7 @@ export class GameRoom extends DurableObject {
       let res = { ok: false, error: 'Unknown action' };
       if (msg.action === 'play_card') res = ENGINE.playCard(g, clientId, msg.cardUid, msg.opts || {});
       else if (msg.action === 'flip_wildcard') res = ENGINE.flipWildcard(g, clientId, msg.cardUid, msg.color);
-      else if (msg.action === 'respond_just_say_no') res = ENGINE.respondJustSayNo(g, clientId, !!msg.useCard);
+      else if (msg.action === 'respond_just_say_no') res = ENGINE.respondJustSayNo(g, clientId, msg.useCard === 'reflect' ? 'reflect' : !!msg.useCard);
       else if (msg.action === 'submit_payment') res = ENGINE.submitPayment(g, clientId, msg.selectedUids || []);
       else if (msg.action === 'end_turn') res = ENGINE.endTurn(g, clientId);
       else if (msg.action === 'submit_discard') res = ENGINE.submitDiscard(g, clientId, msg.cardUids || []);

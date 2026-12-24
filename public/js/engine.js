@@ -37,20 +37,22 @@
   }
 
   function createGame(playersInput, options = {}) {
-    const deck = shuffle(createDeck());
     const heroMode = options.heroMode !== undefined ? !!options.heroMode : true;
     const mysteryMode = options.mysteryMode !== undefined ? !!options.mysteryMode : true;
+    const expansionMode = options.expansionMode !== undefined ? !!options.expansionMode : true;
     const turnTimerSec = Number(options.turnTimerSec || 0);
+    const deck = shuffle(createDeck({ expansionMode }));
 
     const players = playersInput.map((p) => {
-      const hero = findHeroByAvatar(p.avatar || '🐱');
+      const hero = findHeroByAvatar(p.avatar || '⚡');
       return {
         id: p.id,
         name: p.name,
-        avatar: p.avatar || '🐱',
+        avatar: p.avatar || '⚡',
         heroId: hero.id,
         isAI: !!p.isAI,
         aiDifficulty: p.aiDifficulty || options.aiDifficulty || 'easy',
+        skipTurns: 0,
         hand: [],
         bank: [],
         properties: {},
@@ -90,6 +92,7 @@
       options: {
         heroMode,
         mysteryMode,
+        expansionMode,
         turnTimerSec,
       },
       phase: 'playing', // 'playing' | 'gameover'
@@ -268,6 +271,27 @@
 
   function startTurn(state, isFirst = false) {
     if (state.phase === 'gameover') return;
+    let guard = 0;
+    while (guard < state.players.length) {
+      const cur = getCurrentPlayer(state);
+      if (!isFirst && cur.skipTurns > 0) {
+        cur.skipTurns -= 1;
+        pushEvent(state, {
+          type: 'sleep_skip',
+          playerId: cur.id,
+          emoji: '💤',
+          bannerZh: `💤 ${cur.name} 瞓著咗！跳過今個回合！`,
+          bannerEn: `💤 ${cur.name} is asleep! Turn skipped!`,
+          logZh: `💤 ${cur.avatar} ${cur.name} 俾胖丁催眠咗，今個回合跳過！`,
+          logEn: `💤 ${cur.avatar} ${cur.name} fell asleep and skipped their turn!`,
+        });
+        state.turnIndex = (state.turnIndex + 1) % state.players.length;
+        if (state.turnIndex === 0) state.turnNumber += 1;
+        guard += 1;
+        continue;
+      }
+      break;
+    }
     const p = getCurrentPlayer(state);
 
     // Clear round event when a non-event round starts, or trigger Mystery Wheel every 2 rounds!
@@ -340,6 +364,10 @@
     return player.hand.some((c) => c.type === 'action' && c.action === 'just_say_no');
   }
 
+  function hasReflect(player) {
+    return player.hand.some((c) => c.type === 'action' && c.action === 'reflect');
+  }
+
   function advancePendingQueue(state) {
     if (checkWinner(state)) return;
     if (state.pending) return;
@@ -349,13 +377,15 @@
 
       if (next.type === 'action_against_target') {
         const target = getPlayer(state, next.targetId);
-        // Check if target has Just Say No
-        if (target && hasJustSayNo(target)) {
+        // Check if target has Just Say No OR Reflect
+        if (target && (hasJustSayNo(target) || hasReflect(target))) {
           state.pending = {
             type: 'just_say_no',
             responderId: next.targetId,
             actorId: next.actorId,
             targetId: next.targetId,
+            canProtect: hasJustSayNo(target),
+            canReflect: hasReflect(target),
             chainCount: 0, // even = action will succeed if declined; odd = action blocked if declined
             actionPayload: next,
           };
@@ -415,6 +445,21 @@
       };
       refreshDeadline(state);
       return true;
+    }
+
+    if (payload.kind === 'jail') {
+      target.skipTurns = (target.skipTurns || 0) + 1;
+      pushEvent(state, {
+        type: 'jail_hit',
+        actorId: actor.id,
+        targetId: target.id,
+        emoji: '💤',
+        bannerZh: `💤 ${target.name} 俾胖丁催眠咗！下回合跳過！`,
+        bannerEn: `💤 ${target.name} fell asleep! Skips next turn!`,
+        logZh: `💤 ${actor.avatar} ${actor.name} 用胖丁催眠咗 ${target.avatar} ${target.name}（下回合暫停）！`,
+        logEn: `💤 ${actor.avatar} ${actor.name} put ${target.avatar} ${target.name} to sleep (skips next turn)!`,
+      });
+      return false;
     }
 
     if (payload.kind === 'deal_breaker') {
@@ -674,6 +719,138 @@
     // 4. Action Cards
     if (mode === 'action' && card.type === 'action') {
       if (player.stats) player.stats.actionsPlayed += 1;
+      if (card.action === 'free_parking') {
+        player.hand.splice(cardIdx, 1);
+        const scooped = [];
+        while (scooped.length < 2 && state.discardPile.length > 0) {
+          scooped.push(state.discardPile.pop());
+        }
+        state.discardPile.push(card);
+        state.playsLeft -= 1;
+        for (const sc of scooped) player.hand.push(sc);
+        const needMore = 2 - scooped.length;
+        const extra = needMore > 0 ? drawCards(state, player, needMore) : [];
+        const totalGot = scooped.length + extra.length;
+        pushEvent(state, {
+          type: 'free_parking',
+          playerId: player.id,
+          emoji: '🅿️',
+          bannerZh: `🅿️ 免費泊車尋寶！執返 ${totalGot} 張牌！`,
+          bannerEn: `🅿️ FREE PARKING! Grabbed ${totalGot} cards!`,
+          logZh: `🅿️ ${player.avatar} ${player.name} 用咗「免費泊車尋寶」，從棄牌堆執返 ${totalGot} 張牌！`,
+          logEn: `🅿️ ${player.avatar} ${player.name} played Free Parking and grabbed ${totalGot} cards!`,
+        });
+        return { ok: true };
+      }
+
+      if (card.action === 'chance') {
+        player.hand.splice(cardIdx, 1);
+        state.discardPile.push(card);
+        state.playsLeft -= 1;
+        const roll = Math.floor(Math.random() * 4);
+        if (roll === 0) {
+          player.bank.push(makeBonusCoin(4, 'chance'));
+          pushEvent(state, {
+            type: 'chance',
+            playerId: player.id,
+            emoji: '🪙',
+            bannerZh: `❓ 神秘機會：拾到 $4M 寶可幣！`,
+            bannerEn: `❓ CHANCE: Found $4M Poké Coins!`,
+            logZh: `❓ ${player.avatar} ${player.name} 抽中「拾到寶可幣」，銀行免費 +$4M！`,
+            logEn: `❓ ${player.avatar} ${player.name} hit Chance: +$4M Poké Coins!`,
+          });
+        } else if (roll === 1) {
+          const drawn = drawCards(state, player, 3);
+          pushEvent(state, {
+            type: 'chance',
+            playerId: player.id,
+            emoji: '🎁',
+            bannerZh: `❓ 神秘機會：免費抽 ${drawn.length} 張牌！`,
+            bannerEn: `❓ CHANCE: Draw ${drawn.length} free cards!`,
+            logZh: `❓ ${player.avatar} ${player.name} 抽中「幸運大禮包」，即刻抽 ${drawn.length} 張牌！`,
+            logEn: `❓ ${player.avatar} ${player.name} hit Chance: Drew ${drawn.length} cards!`,
+          });
+        } else if (roll === 2) {
+          pushEvent(state, {
+            type: 'chance',
+            playerId: player.id,
+            emoji: '💸',
+            bannerZh: `❓ 神秘機會：全場每人送你 $2M！`,
+            bannerEn: `❓ CHANCE: Everyone pays you $2M!`,
+            logZh: `❓ ${player.avatar} ${player.name} 抽中「聯盟獎金」，所有對手每人俾 $2M！`,
+            logEn: `❓ ${player.avatar} ${player.name} hit Chance: Everyone pays $2M!`,
+          });
+          for (const t of state.players) {
+            if (t.id !== player.id) {
+              state.pendingQueue.push({
+                type: 'action_against_target',
+                kind: 'pay',
+                actorId: player.id,
+                targetId: t.id,
+                amount: 2,
+                emoji: '❓',
+                reasonZh: `❓ ${player.avatar} ${player.name} 抽中神秘機會獎金！請俾 $2M！`,
+                reasonEn: `❓ ${player.avatar} ${player.name} drew Chance Bonus! Pay $2M!`,
+              });
+            }
+          }
+          advancePendingQueue(state);
+        } else {
+          player.hand.push({
+            uid: `ditto_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            type: 'wildcard',
+            color: 'brown',
+            colors: Object.keys(COLOR_SETS),
+            isRainbow: true,
+            value: 0,
+            nameZh: '百變怪萬能卡',
+            nameEn: 'Ditto Rainbow Wild',
+            descZh: '百變怪可以變身做任何屬性！(唔可以入銀行)',
+            descEn: 'Ditto transforms into ANY Elemental Type!',
+            emoji: '🌈',
+          });
+          pushEvent(state, {
+            type: 'chance',
+            playerId: player.id,
+            emoji: '🌈',
+            bannerZh: `❓ 神秘機會：百變怪萬能卡降臨！`,
+            bannerEn: `❓ CHANCE: Free Ditto Rainbow Wild!`,
+            logZh: `❓ ${player.avatar} ${player.name} 抽中「百變怪降臨」，獲得 1 張彩虹萬能卡 🌈！`,
+            logEn: `❓ ${player.avatar} ${player.name} hit Chance: Got a free Ditto Rainbow Wild 🌈!`,
+          });
+        }
+        return { ok: true };
+      }
+
+      if (card.action === 'jail') {
+        const target = getPlayer(state, opts.targetId);
+        if (!target || target.id === player.id) return { ok: false, error: 'Choose an opponent to put to sleep' };
+        player.hand.splice(cardIdx, 1);
+        state.discardPile.push(card);
+        state.playsLeft -= 1;
+        pushEvent(state, {
+          type: 'jail',
+          playerId: player.id,
+          targetId: target.id,
+          emoji: '💤',
+          bannerZh: `💤 胖丁催眠曲瞄準 ${target.name}！`,
+          bannerEn: `💤 JIGGLYPUFF SING on ${target.name}!`,
+          logZh: `💤 ${player.avatar} ${player.name} 對 ${target.avatar} ${target.name} 唱出胖丁催眠曲！`,
+          logEn: `💤 ${player.avatar} ${player.name} used Jigglypuff Sing on ${target.avatar} ${target.name}!`,
+        });
+        state.pendingQueue.push({
+          type: 'action_against_target',
+          kind: 'jail',
+          actorId: player.id,
+          targetId: target.id,
+          emoji: '💤',
+          reasonZh: `💤 ${player.avatar} ${player.name} 想用胖丁催眠你（下回合跳過）！`,
+          reasonEn: `💤 ${player.avatar} ${player.name} wants to make you skip your next turn!`,
+        });
+        advancePendingQueue(state);
+        return { ok: true };
+      }
+
       if (card.action === 'pass_go') {
         player.hand.splice(cardIdx, 1);
         state.discardPile.push(card);
@@ -961,16 +1138,58 @@
     return { ok: true };
   }
 
-  function respondJustSayNo(state, playerId, useCard) {
+  function respondJustSayNo(state, playerId, response) {
     const p = state.pending;
     if (!p || p.type !== 'just_say_no' || p.responderId !== playerId) {
-      return { ok: false, error: 'Not waiting for your Just Say No response' };
+      return { ok: false, error: 'Not waiting for your response' };
     }
     const responder = getPlayer(state, playerId);
 
+    // Wobbuffet Reflect!
+    if (response === 'reflect' && p.chainCount === 0) {
+      const rIdx = responder.hand.findIndex((c) => c.type === 'action' && c.action === 'reflect');
+      if (rIdx === -1) return { ok: false, error: 'You do not have a Reflect card' };
+      const [rcard] = responder.hand.splice(rIdx, 1);
+      state.discardPile.push(rcard);
+      if (responder.stats) responder.stats.blocks += 1;
+
+      const payload = p.actionPayload;
+      const attacker = getPlayer(state, p.actorId);
+      state.pending = null;
+
+      pushEvent(state, {
+        type: 'just_say_no_used',
+        playerId: responder.id,
+        emoji: '🪞',
+        bannerZh: `🪞 ${responder.name} 使出「果然翁反彈鏡！」反彈攻擊！`,
+        bannerEn: `🪞 ${responder.name} used WOBBUFFET REFLECT!`,
+        logZh: `🪞 ${responder.avatar} ${responder.name} 用果然翁反彈鏡將 ${attacker.avatar} ${attacker.name} 嘅招式反彈返去！`,
+        logEn: `🪞 ${responder.avatar} ${responder.name} bounced ${attacker.avatar} ${attacker.name}'s attack right back!`,
+      });
+
+      if (payload.kind === 'pay' && attacker) {
+        state.pendingQueue.unshift({
+          type: 'pay',
+          payerId: attacker.id,
+          payeeId: responder.id,
+          amount: payload.amount,
+          emoji: '🪞',
+          reasonZh: `🪞 你嘅收費俾 ${responder.avatar} ${responder.name} 反彈返嚟！請俾 $${payload.amount}M！`,
+          reasonEn: `🪞 ${responder.avatar} ${responder.name} reflected your charge! Pay $${payload.amount}M!`,
+        });
+      } else if (payload.kind === 'jail' && attacker) {
+        attacker.skipTurns = (attacker.skipTurns || 0) + 1;
+      } else {
+        drawCards(state, responder, 2);
+      }
+      advancePendingQueue(state);
+      return { ok: true };
+    }
+
+    const useCard = !!response;
     if (useCard) {
       const idx = responder.hand.findIndex((c) => c.type === 'action' && c.action === 'just_say_no');
-      if (idx === -1) return { ok: false, error: 'You do not have a Just Say No card' };
+      if (idx === -1) return { ok: false, error: 'You do not have a Protect card' };
       const [card] = responder.hand.splice(idx, 1);
       state.discardPile.push(card);
       p.chainCount += 1;
@@ -992,6 +1211,9 @@
 
       if (other && hasJustSayNo(other)) {
         p.responderId = otherId;
+        p.canProtect = true;
+        p.canReflect = false;
+        refreshDeadline(state);
         return { ok: true };
       }
       // Other player cannot counter -> finalize!
@@ -1274,10 +1496,16 @@
         const bot = getPlayer(state, p.responderId);
         if (!bot || !bot.isAI) return false;
         const payload = p.actionPayload;
+        if (p.canReflect && p.chainCount === 0 && (payload.kind === 'pay' && payload.amount >= 3 || payload.kind === 'jail' || payload.kind === 'deal_breaker')) {
+          respondJustSayNo(state, bot.id, 'reflect');
+          return true;
+        }
         let shouldBlock = false;
-        if (payload.kind === 'deal_breaker') shouldBlock = true;
-        else if (payload.kind === 'sly_deal' || payload.kind === 'forced_deal') shouldBlock = bot.aiDifficulty === 'normal' || Math.random() < 0.5;
-        else if (payload.kind === 'pay' && payload.amount >= 4) shouldBlock = bot.aiDifficulty === 'normal' || Math.random() < 0.4;
+        if (p.canProtect) {
+          if (payload.kind === 'deal_breaker') shouldBlock = true;
+          else if (payload.kind === 'sly_deal' || payload.kind === 'forced_deal' || payload.kind === 'jail') shouldBlock = bot.aiDifficulty === 'normal' || Math.random() < 0.5;
+          else if (payload.kind === 'pay' && payload.amount >= 4) shouldBlock = bot.aiDifficulty === 'normal' || Math.random() < 0.4;
+        }
         respondJustSayNo(state, bot.id, shouldBlock);
         return true;
       }
@@ -1322,7 +1550,23 @@
       }
     }
 
-    // Priority 2: Pass Go (draw more cards!)
+    // Priority 2: Pass Go / Chance / Free Parking
+    const chanceCard = bot.hand.find((c) => c.type === 'action' && c.action === 'chance');
+    if (chanceCard) {
+      playCard(state, bot.id, chanceCard.uid, { mode: 'action' });
+      return true;
+    }
+    const fpCard = bot.hand.find((c) => c.type === 'action' && c.action === 'free_parking');
+    if (fpCard && state.discardPile.length >= 2 && bot.hand.length <= 7) {
+      playCard(state, bot.id, fpCard.uid, { mode: 'action' });
+      return true;
+    }
+    const jailCard = bot.hand.find((c) => c.type === 'action' && c.action === 'jail');
+    if (jailCard && opponents.length > 0) {
+      const leader = opponents.slice().sort((a, b) => getCompleteSets(b).length - getCompleteSets(a).length)[0];
+      playCard(state, bot.id, jailCard.uid, { mode: 'action', targetId: leader.id });
+      return true;
+    }
     const passGo = bot.hand.find((c) => c.type === 'action' && c.action === 'pass_go');
     if (passGo && bot.hand.length <= 7) {
       playCard(state, bot.id, passGo.uid, { mode: 'action' });
