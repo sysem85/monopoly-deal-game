@@ -1733,15 +1733,22 @@
   function showRulesModal() {
     SOUND.click();
     openModal(`
-      <h3 class="modal-title">📖 ${lang === 'zh' ? '點玩大富翁紙牌？(超簡單 4 步！)' : 'How to Play Monopoly Deal (4 Easy Steps!)'}</h3>
-      <div style="line-height:1.65;font-weight:700;">
-        <p>🏆 <strong>${lang === 'zh' ? '目標' : 'Goal'}：</strong>${lang === 'zh' ? '最快喺桌面集齊 3 套唔同顏色嘅完整物業（⭐FULL）就贏！' : 'Be the first to collect 3 complete property sets of different colors!'}</p>
-        <p>🃏 <strong>${lang === 'zh' ? '每回合流程' : 'Your Turn'}：</strong>${lang === 'zh' ? '系統會自動幫你抽 2 張牌（如果手牌 0 張會抽 5 張！），然後你最多可以出 3 張牌（⚡⚡⚡）。' : 'Auto-draw 2 cards (or 5 if empty!), then play up to 3 cards (⚡⚡⚡).'}</p>
-        <p>🏦 <strong>${lang === 'zh' ? '銀行與收租' : 'Bank & Rent'}：</strong>${lang === 'zh' ? '現金同行動牌都可以存入銀行用來交租；俾錢時唔設找贖，如果桌面乜都冇就免費過關！' : 'Put money or action cards in your Bank to pay rent. No change is given!'}</p>
-        <p>💥 <strong>${lang === 'zh' ? '超好玩行動牌' : 'Cool Action Cards'}：</strong>${lang === 'zh' ? '「超級搶地王 💥」搶人一整套、「偷偷摸地 🦊」偷一張、「唔制！🛑」隨時擋對手攻擊！' : 'Deal Breaker 💥 steals a full set, Sly Deal 🦊 steals 1 property, Just Say No 🛑 blocks attacks!'}</p>
+      <h3 class="modal-title">📖 ${lang === 'zh' ? '點玩寶可夢紙牌大作戰？(超簡單教學！)' : 'How to Play Poké Deal Kids!'}</h3>
+      <div style="line-height:1.65;font-weight:700;font-size:0.93rem;">
+        <p>🏆 <strong>${lang === 'zh' ? '勝利目標' : 'Goal'}：</strong>${lang === 'zh' ? '最快喺桌面收服 <strong>3 套唔同屬性嘅完整道館（⭐FULL）</strong> 就成為寶可夢聯盟冠軍！' : 'Be the first Trainer to conquer <strong>3 complete Elemental Gyms (⭐FULL)</strong>!'}</p>
+        <p>🃏 <strong>${lang === 'zh' ? '每回合流程' : 'Your Turn'}：</strong>${lang === 'zh' ? '系統會自動抽 2 張牌（如果手牌 0 張會抽 5 張！），每回合最多出 <strong>3 張牌（⚡⚡⚡）</strong>。' : 'Auto-draw 2 cards (or 5 if empty!), then play up to <strong>3 cards (⚡⚡⚡)</strong> per turn.'}</p>
+        <p>🏦 <strong>${lang === 'zh' ? '寶可幣與道館收租' : 'Poké Coins & Rent'}：</strong>${lang === 'zh' ? '寶可幣同行動牌都可以存入銀行用來俾道館挑戰費；俾錢唔設找贖，如果桌面乜都冇就免費過關！' : 'Bank Poké Coins or Action cards to pay Gym Rent. No change is given!'}</p>
+        <p>💥 <strong>${lang === 'zh' ? '寶可夢必殺行動牌' : 'Pokémon Action Cards'}：</strong>${lang === 'zh' ? '🟣 <strong>大師球</strong>搶走對手整套道館、🚀 <strong>火箭兵團</strong>偷 1 張、🔄 <strong>連線交換</strong>換精靈、🛡️ <strong>守住 Protect</strong> 隨時擋攻擊、⚡ <strong>效果絕佳</strong>租金雙倍！' : '🟣 <strong>Master Ball</strong> steals a full Gym, 🚀 <strong>Team Rocket</strong> steals 1 Pokémon, 🔄 <strong>Link Trade</strong> swaps, 🛡️ <strong>Protect</strong> blocks attacks, ⚡ <strong>Super Effective</strong> doubles rent!'}</p>
+        <p>🦄 <strong>${lang === 'zh' ? '拍檔技能 & 🎡 幸運大轉盤' : 'Partner Powers & 🎡 Mystery Wheel'}：</strong>${lang === 'zh' ? '8 位寶可夢拍檔（比卡超、小火龍、車厘龜、伊貝等）各有專屬技能；每隔 2 輪會轉動 🎡 幸運大轉盤觸發全場驚喜（喵喵怪撒金幣、卡比獸租金半價日、電光一閃 4 步回合等）！' : 'All 8 Partner Pokémon have unique Hero Powers, and every 2 rounds the 🎡 Mystery Wheel triggers fun global events!'}</p>
+        <p>📦 <strong>${lang === 'zh' ? '狂熱擴充包新牌' : 'Expansion Pack Cards'}：</strong><br/>
+          • 💤 <strong>${lang === 'zh' ? '胖丁催眠曲' : 'Jigglypuff Sing'}</strong>：${lang === 'zh' ? '揀 1 位對手催眠，令佢下個回合跳過！' : 'Make 1 opponent skip their next turn!'}<br/>
+          • 🅿️ <strong>${lang === 'zh' ? '免費泊車尋寶' : 'Free Parking'}</strong>：${lang === 'zh' ? '直接從棄牌堆執返最頂 2 張牌入手牌！' : 'Grab the top 2 cards from the Discard Pile!'}<br/>
+          • ❓ <strong>${lang === 'zh' ? '大木博士神秘機會' : 'Prof. Oak Chance'}</strong>：${lang === 'zh' ? '隨機送 +$4M、抽 3 張、全場收 $2M 或免費百變怪 🌈！' : 'Random bonus: +$4M, Draw 3, Collect $2M, or a free Ditto Wild 🌈!'}<br/>
+          • 🪞 <strong>${lang === 'zh' ? '果然翁反彈鏡' : 'Wobbuffet Reflect'}</strong>：${lang === 'zh' ? '將對手向你出嘅收租／追數／催眠直接反彈返俾佢！' : 'Bounce an opponent rent/attack RIGHT BACK at them!'}
+        </p>
       </div>
       <div class="modal-actions">
-        <button class="btn btn-green" id="rules-ok">👍 ${lang === 'zh' ? '明白！去玩啦！' : 'Got it!'}</button>
+        <button class="btn btn-green" id="rules-ok">👍 ${lang === 'zh' ? '明白！出發對戰！' : 'Got it! Let’s Battle!'}</button>
       </div>
     `);
     $('rules-ok').onclick = closeModal;
