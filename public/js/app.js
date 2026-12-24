@@ -1398,6 +1398,70 @@
     $('rules-ok').onclick = closeModal;
   }
 
+  // --- PWA Install & Service Worker ---
+  let deferredInstallPrompt = null;
+
+  function initPWA() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+
+    const installBtn = $('btn-install');
+    if (!installBtn) return;
+
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+    if (isIOS && !isStandalone) {
+      installBtn.classList.remove('hidden');
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (!isStandalone) installBtn.classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      installBtn.classList.add('hidden');
+      ANIM.confetti(80);
+      ANIM.floatToast(lang === 'zh' ? '🎉 已經成功安裝做 App 啦！' : '🎉 App installed successfully!');
+    });
+
+    installBtn.addEventListener('click', async () => {
+      SOUND.click();
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          deferredInstallPrompt = null;
+          installBtn.classList.add('hidden');
+        }
+        return;
+      }
+      // iOS / Manual install guide modal
+      openModal(`
+        <h3 class="modal-title">📲 ${lang === 'zh' ? '安裝去主畫面做 App！' : 'Install as an App!'}</h3>
+        <div style="line-height:1.7;font-weight:700;">
+          <p><strong>iPhone / iPad (Safari)：</strong></p>
+          <p>1️⃣ 撳瀏覽器下方／上方嘅 <strong>「分享」按鈕 ⬆️</strong></p>
+          <p>2️⃣ 向下掃揀 <strong>「加入主畫面」➕ (Add to Home Screen)</strong></p>
+          <p>3️⃣ 撳右上角 <strong>「新增」</strong>，桌面就會出現卡通 App 圖示啦！🎉</p>
+          <hr style="border:none;border-top:2px dashed #ccc;margin:10px 0;"/>
+          <p><strong>Android / 電腦 Chrome / Edge：</strong></p>
+          <p>${lang === 'zh' ? '撳網址列右邊嘅「安裝 📲」圖示或者瀏覽器選單 →「安裝應用程式」即可！個人模式仲可以離線玩㗎！✈️' : 'Click the Install 📲 icon in the address bar or browser menu → Install App! Solo mode even works offline! ✈️'}</p>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-green" id="pwa-ok">👍 ${lang === 'zh' ? '明白！' : 'Got it!'}</button>
+        </div>
+      `);
+      $('pwa-ok').onclick = closeModal;
+    });
+  }
+
   // Boot!
   initHome();
+  initPWA();
 })();

@@ -1,0 +1,31 @@
+{
+  "name": "大富翁紙牌大作戰 | Monopoly Deal Kids",
+  "short_name": "大富翁紙牌",
+  "description": "卡通風格小朋友大富翁紙牌遊戲！支援單人打 AI（可離線玩）同多人連線對戰！",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#9bf6ff",
+  "theme_color": "#ffd166",
+  "orientation": "any",
+  "categories": ["games", "kids", "entertainment"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
