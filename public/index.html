@@ -33,6 +33,8 @@
       <div class="brand-pill">🎲 Monopoly Deal Kids</div>
       <div class="util-group">
         <button id="btn-install" class="btn btn-sm btn-green hidden">📲 安裝 App</button>
+        <button id="btn-leaderboard" class="btn btn-sm btn-orange">🏆 排行榜</button>
+        <button id="btn-voice" class="btn btn-sm btn-purple">🗣️ 語音開</button>
         <button id="btn-lang" class="btn btn-sm btn-yellow">🌐 繁中 / EN</button>
         <button id="btn-sound" class="btn btn-sm">🔊 音效開</button>
         <button id="btn-rules" class="btn btn-sm btn-blue">📖 點玩？</button>
@@ -78,6 +80,13 @@
             <button class="pill-btn" data-diff="normal">🧠 聰明挑戰</button>
           </div>
 
+          <div><strong data-i18n="funModesLabel">趣味玩法開關：</strong></div>
+          <div id="solo-modes-pills" class="option-pills">
+            <button class="pill-btn active" id="toggle-solo-hero">🦄 角色技能: 開</button>
+            <button class="pill-btn active" id="toggle-solo-mystery">🎡 幸運轉盤: 開</button>
+            <button class="pill-btn" id="toggle-solo-timer">⏱️ 限時: 關</button>
+          </div>
+
           <button id="btn-start-solo" class="btn btn-lg btn-green" style="width: 100%;">
             🚀 <span data-i18n="startSoloBtn">開始個人模式！</span>
           </button>
@@ -118,6 +127,12 @@
 
         <div id="lobby-players" class="lobby-players"></div>
 
+        <div id="lobby-settings-box" class="option-pills" style="justify-content:center;margin:10px 0;">
+          <button class="pill-btn active" id="toggle-multi-hero">🦄 角色技能: 開</button>
+          <button class="pill-btn active" id="toggle-multi-mystery">🎡 幸運轉盤: 開</button>
+          <button class="pill-btn active" id="toggle-multi-timer">⏱️ 限時: 30秒</button>
+        </div>
+
         <div id="lobby-host-controls" class="util-group" style="justify-content: center; margin-top: 12px;">
           <button id="btn-add-bot" class="btn btn-blue">🤖 加 1 位 AI 機械人</button>
           <button id="btn-start-multi" class="btn btn-lg btn-green">🚀 開始多人對戰！</button>
@@ -136,6 +151,7 @@
       </div>
       <div class="util-group">
         <button id="btn-game-rules" class="btn btn-sm btn-blue">📖 規則</button>
+        <button id="btn-game-voice" class="btn btn-sm btn-purple">🗣️ 語音</button>
         <button id="btn-game-sound" class="btn btn-sm">🔊 音效</button>
         <button id="btn-game-lang" class="btn btn-sm btn-yellow">🌐 繁/EN</button>
       </div>
@@ -161,6 +177,10 @@
 
         <div class="turn-center">
           <div id="turn-who" class="turn-who">準備中...</div>
+          <div style="display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;">
+            <div id="turn-timer-pill" class="timer-pill hidden">⏱️ 30s</div>
+            <div id="round-event-pill" class="event-pill hidden">🎡 事件</div>
+          </div>
           <div id="moves-stars" class="moves-stars"></div>
           <div class="util-group" style="justify-content: center;">
             <button id="btn-end-turn" class="btn btn-orange">⏭️ 完結回合</button>

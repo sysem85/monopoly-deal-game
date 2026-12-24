@@ -7,21 +7,61 @@
     root.MD_ENGINE = factory(root.MD_CARDS);
   }
 })(typeof self !== 'undefined' ? self : this, function (CARDS) {
-  const { COLOR_SETS, createDeck, shuffle } = CARDS;
+  const { COLOR_SETS, AVATARS, MYSTERY_EVENTS, createDeck, shuffle } = CARDS;
+
+  function findHeroByAvatar(avatarEmoji) {
+    return AVATARS.find((a) => a.emoji === avatarEmoji) || AVATARS[0];
+  }
+
+  function makeBonusCoin(value, tag) {
+    return {
+      uid: `bonus_${tag}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      type: 'money',
+      value,
+      nameZh: `$${value}M 獎勵金幣`,
+      nameEn: `$${value}M Bonus Coin`,
+      descZh: '特別獎勵現金！',
+      descEn: 'Special bonus cash!',
+      emoji: value >= 3 ? '💸' : value === 2 ? '💵' : '🪙',
+      bg: '#FFF8DC',
+      accent: '#E9C46A',
+    };
+  }
+
+  function refreshDeadline(state) {
+    if (state.phase === 'playing' && state.options && state.options.turnTimerSec > 0) {
+      state.turnDeadline = Date.now() + state.options.turnTimerSec * 1000;
+    } else {
+      state.turnDeadline = null;
+    }
+  }
 
   function createGame(playersInput, options = {}) {
     const deck = shuffle(createDeck());
-    const players = playersInput.map((p, idx) => ({
-      id: p.id,
-      name: p.name,
-      avatar: p.avatar || '🐱',
-      isAI: !!p.isAI,
-      aiDifficulty: p.aiDifficulty || options.aiDifficulty || 'easy',
-      hand: [],
-      bank: [],
-      // properties: { [color]: { cards: [], house: card|null, hotel: card|null } }
-      properties: {},
-    }));
+    const heroMode = options.heroMode !== undefined ? !!options.heroMode : true;
+    const mysteryMode = options.mysteryMode !== undefined ? !!options.mysteryMode : true;
+    const turnTimerSec = Number(options.turnTimerSec || 0);
+
+    const players = playersInput.map((p) => {
+      const hero = findHeroByAvatar(p.avatar || '🐱');
+      return {
+        id: p.id,
+        name: p.name,
+        avatar: p.avatar || '🐱',
+        heroId: hero.id,
+        isAI: !!p.isAI,
+        aiDifficulty: p.aiDifficulty || options.aiDifficulty || 'easy',
+        hand: [],
+        bank: [],
+        properties: {},
+        stats: {
+          rentCollected: 0,
+          actionsPlayed: 0,
+          steals: 0,
+          blocks: 0,
+        },
+      };
+    });
 
     // Deal 5 cards to each player
     for (let i = 0; i < 5; i++) {
@@ -30,12 +70,36 @@
       }
     }
 
+    // Apply starting Hero Powers
+    if (heroMode) {
+      for (const pl of players) {
+        if (pl.heroId === 'cat') {
+          pl.bank.push(makeBonusCoin(3, 'cat'));
+        } else if (pl.heroId === 'unicorn') {
+          const idx = deck.findIndex((c) => c.type === 'wildcard' && c.isRainbow);
+          if (idx !== -1) pl.hand.push(deck.splice(idx, 1)[0]);
+        } else if (pl.heroId === 'frog') {
+          const idx = deck.findIndex((c) => c.type === 'action' && c.action === 'just_say_no');
+          if (idx !== -1) pl.hand.push(deck.splice(idx, 1)[0]);
+        }
+      }
+    }
+
     const state = {
       id: options.gameId || `g_${Date.now()}`,
+      options: {
+        heroMode,
+        mysteryMode,
+        turnTimerSec,
+      },
       phase: 'playing', // 'playing' | 'gameover'
       turnIndex: 0,
       turnNumber: 1,
       playsLeft: 3,
+      maxPlays: 3,
+      activeRoundEvent: null, // 'half_rent' | 'turbo_4' | null
+      lastMysteryEvent: null,
+      turnDeadline: null,
       drawPile: deck,
       discardPile: [],
       players,
@@ -159,20 +223,95 @@
     return drawn;
   }
 
+  function triggerMysteryWheel(state) {
+    const evt = MYSTERY_EVENTS[Math.floor(Math.random() * MYSTERY_EVENTS.length)];
+    state.activeRoundEvent = null;
+    state.lastMysteryEvent = { ...evt, round: state.turnNumber };
+
+    if (evt.id === 'money_rain') {
+      for (const pl of state.players) {
+        pl.bank.push(makeBonusCoin(2, 'rain'));
+      }
+    } else if (evt.id === 'wind_swap') {
+      const taken = state.players.map((pl) => {
+        if (pl.hand.length === 0) return null;
+        const idx = Math.floor(Math.random() * pl.hand.length);
+        return pl.hand.splice(idx, 1)[0];
+      });
+      for (let i = 0; i < state.players.length; i++) {
+        const card = taken[i];
+        if (card) {
+          const nextIdx = (i + 1) % state.players.length;
+          state.players[nextIdx].hand.push(card);
+        }
+      }
+    } else if (evt.id === 'half_rent') {
+      state.activeRoundEvent = 'half_rent';
+    } else if (evt.id === 'lucky_draw') {
+      for (const pl of state.players) {
+        drawCards(state, pl, 1);
+      }
+    } else if (evt.id === 'turbo_4') {
+      state.activeRoundEvent = 'turbo_4';
+    }
+
+    pushEvent(state, {
+      type: 'mystery_wheel',
+      mysteryEvent: evt,
+      emoji: evt.emoji,
+      bannerZh: `🎡 幸運轉盤：${evt.nameZh}`,
+      bannerEn: `🎡 Mystery Wheel: ${evt.nameEn}`,
+      logZh: `🎡 幸運大轉盤觸發「${evt.emoji} ${evt.nameZh}」— ${evt.descZh}`,
+      logEn: `🎡 Mystery Wheel: ${evt.emoji} ${evt.nameEn} — ${evt.descEn}`,
+    });
+  }
+
   function startTurn(state, isFirst = false) {
     if (state.phase === 'gameover') return;
     const p = getCurrentPlayer(state);
-    state.playsLeft = 3;
+
+    // Clear round event when a non-event round starts, or trigger Mystery Wheel every 2 rounds!
+    if (!isFirst && state.turnIndex === 0) {
+      state.activeRoundEvent = null;
+      if (state.options && state.options.mysteryMode && state.turnNumber % 2 === 0) {
+        triggerMysteryWheel(state);
+      }
+    }
+
+    state.maxPlays = state.activeRoundEvent === 'turbo_4' ? 4 : 3;
+    state.playsLeft = state.maxPlays;
+
+    // Dog Hero Power: +$1M allowance if Bank < $3M
+    let heroNoteZh = '';
+    let heroNoteEn = '';
+    if (state.options && state.options.heroMode && p.heroId === 'dog' && getBankTotal(p) < 3) {
+      p.bank.push(makeBonusCoin(1, 'dog'));
+      heroNoteZh = '（🐶 技能送 $1M！）';
+      heroNoteEn = ' (🐶 Hero +$1M!)';
+    }
+
     const drawCount = p.hand.length === 0 ? 5 : 2;
     const drawn = drawCards(state, p, drawCount);
-    pushEvent(state, {
-      type: 'turn_start',
-      playerId: p.id,
-      drawCount: drawn.length,
-      emoji: p.avatar,
-      logZh: `${p.avatar} ${p.name} 嘅回合！抽咗 ${drawn.length} 張牌。`,
-      logEn: `${p.avatar} ${p.name}'s turn! Drew ${drawn.length} cards.`,
-    });
+    refreshDeadline(state);
+
+    // Do not overwrite mystery_wheel lastEvent on the exact turn it triggered
+    if (!state.lastEvent || state.lastEvent.type !== 'mystery_wheel' || isFirst) {
+      pushEvent(state, {
+        type: 'turn_start',
+        playerId: p.id,
+        drawCount: drawn.length,
+        emoji: p.avatar,
+        logZh: `${p.avatar} ${p.name} 嘅回合！抽咗 ${drawn.length} 張牌。${heroNoteZh}`,
+        logEn: `${p.avatar} ${p.name}'s turn! Drew ${drawn.length} cards.${heroNoteEn}`,
+      });
+    } else if (heroNoteZh) {
+      state.logs.unshift({
+        seq: state.eventSeq,
+        emoji: '🐶',
+        zh: `${p.avatar} ${p.name} 抽咗 ${drawn.length} 張牌。${heroNoteZh}`,
+        en: `${p.avatar} ${p.name} drew ${drawn.length} cards.${heroNoteEn}`,
+      });
+    }
   }
 
   function checkWinner(state) {
@@ -220,6 +359,7 @@
             chainCount: 0, // even = action will succeed if declined; odd = action blocked if declined
             actionPayload: next,
           };
+          refreshDeadline(state);
           return;
         } else {
           // Execute directly
@@ -240,9 +380,11 @@
           continue;
         }
         state.pending = next;
+        refreshDeadline(state);
         return;
       }
     }
+    refreshDeadline(state);
   }
 
   function executeTargetAction(state, payload) {
@@ -271,6 +413,7 @@
         reasonEn: payload.reasonEn,
         emoji: payload.emoji || '💸',
       };
+      refreshDeadline(state);
       return true;
     }
 
@@ -278,6 +421,7 @@
       const color = payload.targetColor;
       const bucket = target.properties[color];
       if (bucket && isSetComplete(target, color)) {
+        if (actor.stats) actor.stats.steals += 2;
         const dest = ensureColorBucket(actor, color);
         dest.cards.push(...bucket.cards);
         if (bucket.house) {
@@ -309,6 +453,7 @@
     if (payload.kind === 'sly_deal') {
       const removed = removePropertyCard(target, payload.targetPropUid);
       if (removed) {
+        if (actor.stats) actor.stats.steals += 1;
         const destColor = removed.card.isRainbow
           ? payload.destColor || removed.color
           : removed.card.colors && removed.card.colors.includes(removed.color)
@@ -486,6 +631,15 @@
         rent *= 2;
         doubled = true;
       }
+      // Dino Hero Power: +$1M rent bonus
+      if (state.options && state.options.heroMode && player.heroId === 'dino') {
+        rent += 1;
+      }
+      // Mystery Wheel: Half-Price Rent Day
+      if (state.activeRoundEvent === 'half_rent') {
+        rent = Math.max(1, Math.ceil(rent / 2));
+      }
+      if (player.stats) player.stats.actionsPlayed += 1;
 
       const info = COLOR_SETS[color];
       pushEvent(state, {
@@ -519,11 +673,13 @@
 
     // 4. Action Cards
     if (mode === 'action' && card.type === 'action') {
+      if (player.stats) player.stats.actionsPlayed += 1;
       if (card.action === 'pass_go') {
         player.hand.splice(cardIdx, 1);
         state.discardPile.push(card);
         state.playsLeft -= 1;
-        const drawn = drawCards(state, player, 2);
+        const passGoCount = state.options && state.options.heroMode && player.heroId === 'rabbit' ? 3 : 2;
+        const drawn = drawCards(state, player, passGoCount);
         pushEvent(state, {
           type: 'pass_go',
           playerId: player.id,
@@ -531,8 +687,8 @@
           emoji: '🎁',
           bannerZh: `🎁 經過起點！抽 ${drawn.length} 張牌！`,
           bannerEn: `🎁 PASS GO! +${drawn.length} Cards!`,
-          logZh: `🎁 ${player.avatar} ${player.name} 用咗「經過起點」，抽多 ${drawn.length} 張牌！`,
-          logEn: `🎁 ${player.avatar} ${player.name} played Pass Go and drew ${drawn.length} cards!`,
+          logZh: `🎁 ${player.avatar} ${player.name} 用咗「經過起點」，抽多 ${drawn.length} 張牌${passGoCount === 3 ? '（🐰 兔仔技能 +1！）' : ''}！`,
+          logEn: `🎁 ${player.avatar} ${player.name} played Pass Go and drew ${drawn.length} cards${passGoCount === 3 ? ' (🐰 Hero +1!)' : ''}!`,
         });
         return { ok: true };
       }
@@ -620,6 +776,7 @@
         player.hand.splice(cardIdx, 1);
         state.discardPile.push(card);
         state.playsLeft -= 1;
+        if (state.options && state.options.heroMode && player.heroId === 'fox') drawCards(state, player, 1);
         pushEvent(state, {
           type: 'debt_collector',
           playerId: player.id,
@@ -688,6 +845,7 @@
         player.hand.splice(cardIdx, 1);
         state.discardPile.push(card);
         state.playsLeft -= 1;
+        if (state.options && state.options.heroMode && player.heroId === 'fox') drawCards(state, player, 1);
         pushEvent(state, {
           type: 'sly_deal',
           playerId: player.id,
@@ -723,6 +881,7 @@
         player.hand.splice(cardIdx, 1);
         state.discardPile.push(card);
         state.playsLeft -= 1;
+        if (state.options && state.options.heroMode && player.heroId === 'fox') drawCards(state, player, 1);
         pushEvent(state, {
           type: 'forced_deal',
           playerId: player.id,
@@ -815,6 +974,7 @@
       const [card] = responder.hand.splice(idx, 1);
       state.discardPile.push(card);
       p.chainCount += 1;
+      if (responder.stats) responder.stats.blocks += 1;
 
       const otherId = playerId === p.targetId ? p.actorId : p.targetId;
       const other = getPlayer(state, otherId);
@@ -906,6 +1066,7 @@
     }
     cleanupEmptyBuckets(payer);
 
+    if (payee.stats) payee.stats.rentCollected += chosenValue;
     state.pending = null;
     pushEvent(state, {
       type: 'payment_done',
@@ -929,17 +1090,86 @@
     const player = getCurrentPlayer(state);
     if (!player || player.id !== playerId) return { ok: false, error: 'Not your turn' };
 
-    if (player.hand.length > 7) {
+    const handLimit = state.options && state.options.heroMode && player.heroId === 'panda' ? 9 : 7;
+    if (player.hand.length > handLimit) {
       state.pending = {
         type: 'discard',
         playerId: player.id,
-        mustDiscardCount: player.hand.length - 7,
+        mustDiscardCount: player.hand.length - handLimit,
+        handLimit,
       };
+      refreshDeadline(state);
       return { ok: true, needsDiscard: true };
     }
 
     finishTurnAdvance(state);
     return { ok: true };
+  }
+
+  function forceTimeout(state) {
+    if (state.phase !== 'playing') return false;
+    if (state.pending) {
+      const p = state.pending;
+      if (p.type === 'just_say_no') {
+        respondJustSayNo(state, p.responderId, false);
+        return true;
+      }
+      if (p.type === 'pay') {
+        const payer = getPlayer(state, p.payerId);
+        const uids = autoSelectPayment(payer, p.amount);
+        submitPayment(state, p.payerId, uids);
+        return true;
+      }
+      if (p.type === 'discard') {
+        const pl = getPlayer(state, p.playerId);
+        const sorted = pl.hand.slice().sort((a, b) => (a.value || 0) - (b.value || 0));
+        submitDiscard(state, p.playerId, sorted.slice(0, p.mustDiscardCount).map((c) => c.uid));
+        return true;
+      }
+    }
+    const cur = getCurrentPlayer(state);
+    if (!cur) return false;
+    const res = endTurn(state, cur.id);
+    if (res.needsDiscard && state.pending && state.pending.type === 'discard') {
+      const sorted = cur.hand.slice().sort((a, b) => (a.value || 0) - (b.value || 0));
+      submitDiscard(state, cur.id, sorted.slice(0, state.pending.mustDiscardCount).map((c) => c.uid));
+    }
+    return true;
+  }
+
+  function getMatchAwards(state) {
+    const awards = [];
+    const byRent = state.players.slice().sort((a, b) => (b.stats?.rentCollected || 0) - (a.stats?.rentCollected || 0))[0];
+    if (byRent && (byRent.stats?.rentCollected || 0) > 0) {
+      awards.push({
+        emoji: '💰',
+        titleZh: '最佳收租王',
+        titleEn: 'Rent King',
+        player: byRent,
+        value: `$${byRent.stats.rentCollected}M`,
+      });
+    }
+    const bySteal = state.players.slice().sort((a, b) => (b.stats?.steals || 0) - (a.stats?.steals || 0))[0];
+    if (bySteal && (bySteal.stats?.steals || 0) > 0) {
+      awards.push({
+        emoji: '🦊',
+        titleZh: '偷地小精靈',
+        titleEn: 'Sneaky Bandit',
+        player: bySteal,
+        value: `${bySteal.stats.steals}x`,
+      });
+    }
+    const byBlock = state.players.slice().sort((a, b) => (b.stats?.blocks || 0) - (a.stats?.blocks || 0))[0];
+    if (byBlock && (byBlock.stats?.blocks || 0) > 0) {
+      awards.push({
+        emoji: '🛡️',
+        titleZh: '神級擋招王',
+        titleEn: 'Shield Master',
+        player: byBlock,
+        value: `${byBlock.stats.blocks}x`,
+      });
+    }
+    return awards;
   }
 
   function submitDiscard(state, playerId, cardUids) {
@@ -1266,6 +1496,8 @@
     submitPayment,
     endTurn,
     submitDiscard,
+    forceTimeout,
+    getMatchAwards,
     autoSelectPayment,
     stepAI,
     getStateForViewer,

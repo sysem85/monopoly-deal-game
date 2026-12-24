@@ -152,6 +152,8 @@ function getRoomLobbyInfo(room) {
     code: room.code,
     hostId: room.hostId,
     status: room.game ? 'playing' : 'lobby',
+    settings: room.settings,
+    leaderboard: getSortedLeaderboard(room),
     players: room.members.map((m) => ({
       id: m.id,
       name: m.name,
@@ -159,6 +161,22 @@ function getRoomLobbyInfo(room) {
       isAI: m.isAI,
     })),
   };
+}
+
+function getSortedLeaderboard(room) {
+  return Object.values(room.scores || {}).sort((a, b) => b.wins - a.wins);
+}
+
+function recordWinnerIfNeeded(room) {
+  const g = room.game;
+  if (!g || g.phase !== 'gameover' || !g.winnerId || room.winRecorded) return;
+  room.winRecorded = true;
+  const w = ENGINE.getPlayer(g, g.winnerId);
+  if (!w) return;
+  if (!room.scores) room.scores = {};
+  const key = `${w.avatar}_${w.name}`;
+  if (!room.scores[key]) room.scores[key] = { name: w.name, avatar: w.avatar, wins: 0 };
+  room.scores[key].wins += 1;
 }
 
 function broadcastRoomLobby(room) {
@@ -172,13 +190,17 @@ function broadcastRoomLobby(room) {
 
 function broadcastGameState(room) {
   if (!room.game) return;
+  recordWinnerIfNeeded(room);
+  const leaderboard = getSortedLeaderboard(room);
   for (const m of room.members) {
     if (m.ws && !m.ws.closed) {
       m.ws.sendJSON({
         type: 'game_state',
         state: ENGINE.getStateForViewer(room.game, m.id),
         yourId: m.id,
+        hostId: room.hostId,
         roomCode: room.code,
+        leaderboard,
       });
     }
   }
@@ -189,6 +211,10 @@ function scheduleBotIfNeeded(room) {
   if (room.botTimer) {
     clearTimeout(room.botTimer);
     room.botTimer = null;
+  }
+  if (room.turnTimer) {
+    clearTimeout(room.turnTimer);
+    room.turnTimer = null;
   }
   const g = room.game;
   if (!g || g.phase !== 'playing') return;
@@ -217,6 +243,17 @@ function scheduleBotIfNeeded(room) {
         broadcastGameState(room);
       }
     }, 1050);
+  } else if (g.turnDeadline) {
+    const delay = Math.max(500, g.turnDeadline - Date.now() + 250);
+    room.turnTimer = setTimeout(() => {
+      room.turnTimer = null;
+      if (!room.game || room.game.phase !== 'playing') return;
+      if (room.game.turnDeadline && Date.now() >= room.game.turnDeadline) {
+        if (ENGINE.forceTimeout(room.game)) {
+          broadcastGameState(room);
+        }
+      }
+    }, delay);
   }
 }
 
@@ -295,8 +332,12 @@ server.on('upgrade', (req, socket) => {
         code,
         hostId: clientId,
         members: [member],
+        settings: { heroMode: true, mysteryMode: true, turnTimerSec: 30 },
+        scores: {},
+        winRecorded: false,
         game: null,
         botTimer: null,
+        turnTimer: null,
       };
       rooms.set(code, room);
       currentRoom = room;
@@ -355,12 +396,28 @@ server.on('upgrade', (req, socket) => {
       return;
     }
 
-    if (msg.type === 'start_game' && currentRoom.hostId === clientId) {
+    if (msg.type === 'update_settings' && currentRoom.hostId === clientId && !currentRoom.game) {
+      currentRoom.settings = {
+        heroMode: msg.heroMode !== undefined ? !!msg.heroMode : currentRoom.settings.heroMode,
+        mysteryMode: msg.mysteryMode !== undefined ? !!msg.mysteryMode : currentRoom.settings.mysteryMode,
+        turnTimerSec: msg.turnTimerSec !== undefined ? Number(msg.turnTimerSec) : currentRoom.settings.turnTimerSec,
+      };
+      broadcastRoomLobby(currentRoom);
+      return;
+    }
+
+    if ((msg.type === 'start_game' || msg.type === 'play_again') && currentRoom.hostId === clientId) {
       if (currentRoom.members.length < 2) {
         ws.sendJSON({ type: 'error', messageZh: '至少要 2 位玩家先可以開始！(可以加 AI 機械人)', messageEn: 'Need at least 2 players to start! (You can add an AI bot)' });
         return;
       }
-      currentRoom.game = ENGINE.createGame(currentRoom.members, { aiDifficulty: msg.aiDifficulty || 'easy' });
+      currentRoom.winRecorded = false;
+      currentRoom.game = ENGINE.createGame(currentRoom.members, {
+        aiDifficulty: msg.aiDifficulty || 'easy',
+        heroMode: currentRoom.settings.heroMode,
+        mysteryMode: currentRoom.settings.mysteryMode,
+        turnTimerSec: currentRoom.settings.turnTimerSec,
+      });
       broadcastGameState(currentRoom);
       return;
     }

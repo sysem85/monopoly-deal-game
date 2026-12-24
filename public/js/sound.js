@@ -2,6 +2,39 @@
 window.MD_SOUND = (function () {
   let ctx = null;
   let muted = false;
+  let voiceEnabled = localStorage.getItem('md_voice') !== 'off';
+
+  function pickVoice(langCode) {
+    if (typeof speechSynthesis === 'undefined') return null;
+    const voices = speechSynthesis.getVoices() || [];
+    if (langCode === 'zh') {
+      return (
+        voices.find((v) => /zh[-_]?HK/i.test(v.lang)) ||
+        voices.find((v) => /yue/i.test(v.lang)) ||
+        voices.find((v) => /zh[-_]?TW/i.test(v.lang)) ||
+        voices.find((v) => /^zh/i.test(v.lang)) ||
+        null
+      );
+    }
+    return voices.find((v) => /en[-_]?(US|GB|AU)/i.test(v.lang)) || voices.find((v) => /^en/i.test(v.lang)) || null;
+  }
+
+  function speak(text, langCode = 'zh') {
+    if (!voiceEnabled || muted || typeof speechSynthesis === 'undefined' || !text) return;
+    try {
+      const clean = String(text).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim();
+      if (!clean) return;
+      speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(clean);
+      const voice = pickVoice(langCode);
+      if (voice) utter.voice = voice;
+      utter.lang = langCode === 'zh' ? 'zh-HK' : 'en-US';
+      utter.pitch = 1.22;
+      utter.rate = 1.08;
+      utter.volume = 0.9;
+      speechSynthesis.speak(utter);
+    } catch {}
+  }
 
   function ensureCtx() {
     if (muted) return null;
@@ -40,7 +73,22 @@ window.MD_SOUND = (function () {
     isMuted: () => muted,
     toggleMute: () => {
       muted = !muted;
+      if (muted && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
       return muted;
+    },
+    isVoiceEnabled: () => voiceEnabled,
+    toggleVoice: () => {
+      voiceEnabled = !voiceEnabled;
+      localStorage.setItem('md_voice', voiceEnabled ? 'on' : 'off');
+      if (!voiceEnabled && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+      return voiceEnabled;
+    },
+    speak,
+    tick() {
+      tone(880, 0.05, 'square', 0.09, 0, 660);
+    },
+    wheelSpin() {
+      [330, 392, 494, 587, 659, 784, 988].forEach((f, i) => tone(f, 0.08, 'triangle', 0.13, i * 0.065));
     },
     click() {
       tone(520, 0.07, 'triangle', 0.14, 0, 760);

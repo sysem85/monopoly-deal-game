@@ -48,12 +48,30 @@ export class GameRoom extends DurableObject {
     }
   }
 
+  _getSortedLeaderboard() {
+    return Object.values((this.room && this.room.scores) || {}).sort((a, b) => b.wins - a.wins);
+  }
+
+  _recordWinnerIfNeeded() {
+    const g = this.room && this.room.game;
+    if (!g || g.phase !== 'gameover' || !g.winnerId || this.room.winRecorded) return;
+    this.room.winRecorded = true;
+    const w = ENGINE.getPlayer(g, g.winnerId);
+    if (!w) return;
+    if (!this.room.scores) this.room.scores = {};
+    const key = `${w.avatar}_${w.name}`;
+    if (!this.room.scores[key]) this.room.scores[key] = { name: w.name, avatar: w.avatar, wins: 0 };
+    this.room.scores[key].wins += 1;
+  }
+
   _broadcastLobby() {
     if (!this.room) return;
     const info = {
       code: this.room.code,
       hostId: this.room.hostId,
       status: this.room.game ? 'playing' : 'lobby',
+      settings: this.room.settings || { heroMode: true, mysteryMode: true, turnTimerSec: 30 },
+      leaderboard: this._getSortedLeaderboard(),
       players: this.room.members.map((m) => ({
         id: m.id,
         name: m.name,
@@ -69,6 +87,8 @@ export class GameRoom extends DurableObject {
 
   async _broadcastGameState() {
     if (!this.room || !this.room.game) return;
+    this._recordWinnerIfNeeded();
+    const leaderboard = this._getSortedLeaderboard();
     for (const ws of this.ctx.getWebSockets()) {
       const cid = this._getClientId(ws);
       if (cid) {
@@ -76,7 +96,9 @@ export class GameRoom extends DurableObject {
           type: 'game_state',
           state: ENGINE.getStateForViewer(this.room.game, cid),
           yourId: cid,
+          hostId: this.room.hostId,
           roomCode: this.room.code,
+          leaderboard,
         });
       }
     }
@@ -102,12 +124,18 @@ export class GameRoom extends DurableObject {
     }
     if (needsBot) {
       await this.ctx.storage.setAlarm(Date.now() + 950);
+    } else if (g.turnDeadline) {
+      await this.ctx.storage.setAlarm(Math.max(Date.now() + 500, g.turnDeadline + 250));
     }
   }
 
   async alarm() {
     if (!this.room || !this.room.game || this.room.game.phase !== 'playing') return;
-    const acted = ENGINE.stepAI(this.room.game);
+    const g = this.room.game;
+    let acted = ENGINE.stepAI(g);
+    if (!acted && g.turnDeadline && Date.now() >= g.turnDeadline) {
+      acted = ENGINE.forceTimeout(g);
+    }
     if (acted) {
       await this._persist();
       await this._broadcastGameState();
@@ -153,6 +181,9 @@ export class GameRoom extends DurableObject {
         code: roomCode,
         hostId: clientId,
         members: [member],
+        settings: { heroMode: true, mysteryMode: true, turnTimerSec: 30 },
+        scores: {},
+        winRecorded: false,
         game: null,
       };
       await this._persist();
@@ -210,7 +241,19 @@ export class GameRoom extends DurableObject {
       return;
     }
 
-    if (msg.type === 'start_game' && this.room.hostId === clientId) {
+    if (msg.type === 'update_settings' && this.room.hostId === clientId && !this.room.game) {
+      const cur = this.room.settings || { heroMode: true, mysteryMode: true, turnTimerSec: 30 };
+      this.room.settings = {
+        heroMode: msg.heroMode !== undefined ? !!msg.heroMode : cur.heroMode,
+        mysteryMode: msg.mysteryMode !== undefined ? !!msg.mysteryMode : cur.mysteryMode,
+        turnTimerSec: msg.turnTimerSec !== undefined ? Number(msg.turnTimerSec) : cur.turnTimerSec,
+      };
+      await this._persist();
+      this._broadcastLobby();
+      return;
+    }
+
+    if ((msg.type === 'start_game' || msg.type === 'play_again') && this.room.hostId === clientId) {
       if (this.room.members.length < 2) {
         this._send(ws, {
           type: 'error',
@@ -219,7 +262,14 @@ export class GameRoom extends DurableObject {
         });
         return;
       }
-      this.room.game = ENGINE.createGame(this.room.members, { aiDifficulty: msg.aiDifficulty || 'easy' });
+      const s = this.room.settings || { heroMode: true, mysteryMode: true, turnTimerSec: 30 };
+      this.room.winRecorded = false;
+      this.room.game = ENGINE.createGame(this.room.members, {
+        aiDifficulty: msg.aiDifficulty || 'easy',
+        heroMode: s.heroMode,
+        mysteryMode: s.mysteryMode,
+        turnTimerSec: s.turnTimerSec,
+      });
       await this._persist();
       await this._broadcastGameState();
       return;

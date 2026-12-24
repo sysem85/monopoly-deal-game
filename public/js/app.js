@@ -11,12 +11,20 @@
   let myAvatar = localStorage.getItem('md_avatar') || '🐱';
   let soloBotCount = 2;
   let soloDiff = 'easy';
+  let soloHeroMode = true;
+  let soloMysteryMode = true;
+  let soloTimerSec = 0; // 0 | 30 | 45
 
   let mode = null; // 'solo' | 'multi'
   let gameState = null;
   let myPlayerId = null;
+  let multiHostId = null;
+  let roomLeaderboard = [];
   let lastHandledEventSeq = 0;
   let soloBotTimer = null;
+  let countdownInterval = null;
+  let lastTickSec = -1;
+  let winRecordedLocal = false;
 
   // Multiplayer WS
   let ws = null;
@@ -132,6 +140,7 @@
       chip.innerHTML = `
         <span class="avatar-chip__emoji">${av.emoji}</span>
         <span class="avatar-chip__label">${lang === 'zh' ? av.nameZh : av.nameEn}</span>
+        <span class="avatar-chip__power">${lang === 'zh' ? av.powerZh : av.powerEn}</span>
       `;
       chip.addEventListener('click', () => {
         SOUND.click();
@@ -163,6 +172,77 @@
       });
     });
 
+    // Solo fun mode toggles
+    const updateSoloToggleUI = () => {
+      const hBtn = $('toggle-solo-hero');
+      const mBtn = $('toggle-solo-mystery');
+      const tBtn = $('toggle-solo-timer');
+      hBtn.classList.toggle('active', soloHeroMode);
+      hBtn.textContent = lang === 'zh' ? `🦄 角色技能: ${soloHeroMode ? '開' : '關'}` : `🦄 Hero Powers: ${soloHeroMode ? 'ON' : 'OFF'}`;
+      mBtn.classList.toggle('active', soloMysteryMode);
+      mBtn.textContent = lang === 'zh' ? `🎡 幸運轉盤: ${soloMysteryMode ? '開' : '關'}` : `🎡 Mystery Wheel: ${soloMysteryMode ? 'ON' : 'OFF'}`;
+      tBtn.classList.toggle('active', soloTimerSec > 0);
+      tBtn.textContent =
+        soloTimerSec === 0
+          ? lang === 'zh' ? '⏱️ 限時: 關' : '⏱️ Timer: OFF'
+          : lang === 'zh' ? `⏱️ 限時: ${soloTimerSec}秒` : `⏱️ Timer: ${soloTimerSec}s`;
+    };
+    $('toggle-solo-hero').addEventListener('click', () => {
+      SOUND.click();
+      soloHeroMode = !soloHeroMode;
+      updateSoloToggleUI();
+    });
+    $('toggle-solo-mystery').addEventListener('click', () => {
+      SOUND.click();
+      soloMysteryMode = !soloMysteryMode;
+      updateSoloToggleUI();
+    });
+    $('toggle-solo-timer').addEventListener('click', () => {
+      SOUND.click();
+      soloTimerSec = soloTimerSec === 0 ? 30 : soloTimerSec === 30 ? 45 : 0;
+      updateSoloToggleUI();
+    });
+    updateSoloToggleUI();
+
+    // Multi lobby setting toggles (host only)
+    $('toggle-multi-hero').addEventListener('click', () => {
+      if (!currentRoom || currentRoom.hostId !== myPlayerId) return;
+      SOUND.click();
+      const s = currentRoom.settings || { heroMode: true, mysteryMode: true, turnTimerSec: 30 };
+      ws.send(JSON.stringify({ type: 'update_settings', heroMode: !s.heroMode }));
+    });
+    $('toggle-multi-mystery').addEventListener('click', () => {
+      if (!currentRoom || currentRoom.hostId !== myPlayerId) return;
+      SOUND.click();
+      const s = currentRoom.settings || { heroMode: true, mysteryMode: true, turnTimerSec: 30 };
+      ws.send(JSON.stringify({ type: 'update_settings', mysteryMode: !s.mysteryMode }));
+    });
+    $('toggle-multi-timer').addEventListener('click', () => {
+      if (!currentRoom || currentRoom.hostId !== myPlayerId) return;
+      SOUND.click();
+      const s = currentRoom.settings || { heroMode: true, mysteryMode: true, turnTimerSec: 30 };
+      const next = s.turnTimerSec === 0 ? 30 : s.turnTimerSec === 30 ? 45 : 0;
+      ws.send(JSON.stringify({ type: 'update_settings', turnTimerSec: next }));
+    });
+
+    // Voice Narrator Toggle
+    const updateVoiceUI = () => {
+      const on = SOUND.isVoiceEnabled();
+      $('btn-voice').textContent = on ? (lang === 'zh' ? '🗣️ 語音開' : '🗣️ Voice On') : (lang === 'zh' ? '🔇 語音關' : '🔇 Voice Off');
+      $('btn-game-voice').textContent = on ? '🗣️' : '🔇';
+    };
+    const toggleVoice = () => {
+      SOUND.click();
+      const on = SOUND.toggleVoice();
+      updateVoiceUI();
+      if (on) SOUND.speak(lang === 'zh' ? '卡通語音旁白開咗啦！' : 'Cartoon voice narrator is on!', lang);
+    };
+    $('btn-voice').addEventListener('click', toggleVoice);
+    $('btn-game-voice').addEventListener('click', toggleVoice);
+    updateVoiceUI();
+
+    $('btn-leaderboard').addEventListener('click', showLocalLeaderboardModal);
+
     // Emoji reaction bar
     const eBar = $('emoji-bar');
     eBar.innerHTML = '';
@@ -182,6 +262,8 @@
       localStorage.setItem('md_lang', lang);
       applyI18n();
       initHomeAvatarsText();
+      updateSoloToggleUI();
+      updateVoiceUI();
       if (gameState) renderGame();
     };
     $('btn-lang').addEventListener('click', toggleLang);
@@ -248,6 +330,7 @@
     $('btn-exit-game').addEventListener('click', () => {
       SOUND.click();
       stopSoloLoop();
+      stopCountdownLoop();
       if (ws) {
         ws.close();
         ws = null;
@@ -270,9 +353,56 @@
 
   function initHomeAvatarsText() {
     const chips = $('avatar-grid').querySelectorAll('.avatar-chip__label');
+    const powers = $('avatar-grid').querySelectorAll('.avatar-chip__power');
     CARDS.AVATARS.forEach((av, idx) => {
       if (chips[idx]) chips[idx].textContent = lang === 'zh' ? av.nameZh : av.nameEn;
+      if (powers[idx]) powers[idx].textContent = lang === 'zh' ? av.powerZh : av.powerEn;
     });
+  }
+
+  // --- Local Leaderboard Storage ---
+  function getLocalLeaderboard() {
+    try {
+      return JSON.parse(localStorage.getItem('md_leaderboard') || '[]');
+    } catch {
+      return [];
+    }
+  }
+
+  function recordLocalWin(winner) {
+    if (!winner) return;
+    const list = getLocalLeaderboard();
+    const existing = list.find((r) => r.name === winner.name && r.avatar === winner.avatar);
+    if (existing) existing.wins += 1;
+    else list.push({ name: winner.name, avatar: winner.avatar, wins: 1 });
+    list.sort((a, b) => b.wins - a.wins);
+    localStorage.setItem('md_leaderboard', JSON.stringify(list.slice(0, 12)));
+  }
+
+  function showLocalLeaderboardModal() {
+    SOUND.click();
+    const list = getLocalLeaderboard();
+    openModal(`
+      <h3 class="modal-title">🏆 ${lang === 'zh' ? '超級大富翁戰績排行榜' : 'Monopoly Deal Leaderboard'}</h3>
+      ${
+        list.length
+          ? `<div class="lb-list">
+              ${list
+                .map(
+                  (r, i) => `<div class="lb-row">
+                    <span>${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`} ${r.avatar} ${r.name}</span>
+                    <span>🏆 ${r.wins} ${lang === 'zh' ? '勝' : 'Wins'}</span>
+                  </div>`
+                )
+                .join('')}
+            </div>`
+          : `<p class="modal-desc">${lang === 'zh' ? '仲未有戰績紀錄！快啲開一局爭奪冠軍啦！🚀' : 'No wins recorded yet! Play a match to claim #1! 🚀'}</p>`
+      }
+      <div class="modal-actions">
+        <button class="btn btn-green" id="lb-close">${t('close')}</button>
+      </div>
+    `);
+    $('lb-close').onclick = closeModal;
   }
 
   // --- Single Player Mode ---
@@ -281,6 +411,7 @@
     mode = 'solo';
     myPlayerId = 'human_1';
     lastHandledEventSeq = 0;
+    winRecordedLocal = false;
 
     const usedAvatars = new Set([myAvatar]);
     const botPool = CARDS.AVATARS.filter((a) => !usedAvatars.has(a.emoji));
@@ -297,11 +428,54 @@
       });
     }
 
-    gameState = ENGINE.createGame(players, { aiDifficulty: soloDiff });
+    gameState = ENGINE.createGame(players, {
+      aiDifficulty: soloDiff,
+      heroMode: soloHeroMode,
+      mysteryMode: soloMysteryMode,
+      turnTimerSec: soloTimerSec,
+    });
     $('game-room-badge').classList.add('hidden');
     showScreen('game-screen');
     renderGame();
+    startCountdownLoop();
     scheduleSoloBot();
+  }
+
+  function stopCountdownLoop() {
+    if (countdownInterval) {
+      clearInterval(countdownInterval);
+      countdownInterval = null;
+    }
+  }
+
+  function startCountdownLoop() {
+    stopCountdownLoop();
+    lastTickSec = -1;
+    countdownInterval = setInterval(() => {
+      const pill = $('turn-timer-pill');
+      if (!gameState || gameState.phase !== 'playing' || !gameState.turnDeadline) {
+        if (pill) pill.classList.add('hidden');
+        return;
+      }
+      const remMs = gameState.turnDeadline - Date.now();
+      const remSec = Math.max(0, Math.ceil(remMs / 1000));
+      pill.classList.remove('hidden');
+      pill.textContent = `⏱️ ${remSec}s`;
+      pill.classList.toggle('timer-pill--urgent', remSec <= 5);
+      if (remSec <= 5 && remSec > 0 && remSec !== lastTickSec) {
+        lastTickSec = remSec;
+        SOUND.tick();
+      }
+      if (remMs <= 0 && mode === 'solo') {
+        lastTickSec = -1;
+        if (ENGINE.forceTimeout(gameState)) {
+          closeModal();
+          ANIM.floatToast(lang === 'zh' ? '⏱️ 時間到！自動完成操作' : '⏱️ Time up! Auto-completed');
+          renderGame();
+          scheduleSoloBot();
+        }
+      }
+    }, 250);
   }
 
   function stopSoloLoop() {
@@ -379,10 +553,13 @@
       if (msg.type === 'game_state') {
         mode = 'multi';
         myPlayerId = msg.yourId;
+        multiHostId = msg.hostId || multiHostId;
+        roomLeaderboard = msg.leaderboard || [];
         gameState = msg.state;
         $('game-room-badge').textContent = `🔑 ${msg.roomCode}`;
         $('game-room-badge').classList.remove('hidden');
         showScreen('game-screen');
+        startCountdownLoop();
         renderGame();
         return;
       }
@@ -409,6 +586,22 @@
     const isHost = currentRoom.hostId === myPlayerId;
     $('lobby-host-controls').classList.toggle('hidden', !isHost);
     $('lobby-guest-wait').classList.toggle('hidden', isHost);
+
+    // Sync room settings pills
+    const s = currentRoom.settings || { heroMode: true, mysteryMode: true, turnTimerSec: 30 };
+    const mh = $('toggle-multi-hero');
+    const mm = $('toggle-multi-mystery');
+    const mt = $('toggle-multi-timer');
+    mh.classList.toggle('active', s.heroMode);
+    mh.textContent = lang === 'zh' ? `🦄 角色技能: ${s.heroMode ? '開' : '關'}` : `🦄 Hero: ${s.heroMode ? 'ON' : 'OFF'}`;
+    mm.classList.toggle('active', s.mysteryMode);
+    mm.textContent = lang === 'zh' ? `🎡 幸運轉盤: ${s.mysteryMode ? '開' : '關'}` : `🎡 Wheel: ${s.mysteryMode ? 'ON' : 'OFF'}`;
+    mt.classList.toggle('active', s.turnTimerSec > 0);
+    mt.textContent =
+      s.turnTimerSec === 0
+        ? lang === 'zh' ? '⏱️ 限時: 關' : '⏱️ Timer: OFF'
+        : lang === 'zh' ? `⏱️ 限時: ${s.turnTimerSec}秒` : `⏱️ Timer: ${s.turnTimerSec}s`;
+    [mh, mm, mt].forEach((b) => (b.disabled = !isHost));
 
     const container = $('lobby-players');
     container.innerHTML = '';
@@ -484,6 +677,28 @@
     if (!evt || evt.seq <= lastHandledEventSeq) return;
     lastHandledEventSeq = evt.seq;
 
+    if (evt.type === 'mystery_wheel') {
+      SOUND.wheelSpin();
+      ANIM.confetti(55);
+      if (evt.mysteryEvent) {
+        const name = lang === 'zh' ? evt.mysteryEvent.nameZh : evt.mysteryEvent.nameEn;
+        const desc = lang === 'zh' ? evt.mysteryEvent.descZh : evt.mysteryEvent.descEn;
+        SOUND.speak(`${lang === 'zh' ? '幸運大轉盤！' : 'Mystery Wheel!'} ${name}`, lang);
+        openModal(`
+          <div style="text-align:center;">
+            <div class="wheel-spin-icon">🎡</div>
+            <h2 class="modal-title">${evt.mysteryEvent.emoji} ${name}</h2>
+            <p class="modal-desc" style="font-size:1.05rem;">${desc}</p>
+            <div class="modal-actions" style="justify-content:center;">
+              <button class="btn btn-green" id="wheel-ok">🎉 ${lang === 'zh' ? '太正啦！繼續！' : 'Awesome!'}</button>
+            </div>
+          </div>
+        `);
+        $('wheel-ok').onclick = closeModal;
+      }
+      return;
+    }
+
     if (evt.type === 'bank' || evt.type === 'payment_done') SOUND.coin();
     else if (evt.type === 'play_property' || evt.type === 'flip_wildcard') SOUND.property();
     else if (evt.type === 'set_complete') {
@@ -499,6 +714,7 @@
       SOUND.victory();
       ANIM.confetti(160);
       setTimeout(() => ANIM.confetti(120), 650);
+      SOUND.speak(lang === 'zh' ? evt.logZh : evt.logEn, lang);
     } else if (evt.type === 'turn_start' || evt.type === 'pass_go') {
       SOUND.draw();
     } else {
@@ -516,6 +732,7 @@
           ? 'green'
           : 'yellow';
       ANIM.showBanner(bannerText, evt.emoji || '✨', theme);
+      SOUND.speak(bannerText, lang);
     }
   }
 
@@ -540,11 +757,17 @@
 
       const board = document.createElement('div');
       board.className = `player-board ${isActive ? 'player-board--active' : ''}`;
+      const heroInfo = CARDS.AVATARS.find((a) => a.emoji === opp.avatar);
+      const heroBadge =
+        gameState.options && gameState.options.heroMode && heroInfo
+          ? `<span class="hero-tag" title="${lang === 'zh' ? heroInfo.powerZh : heroInfo.powerEn}">🦄 ${lang === 'zh' ? heroInfo.powerZh : heroInfo.powerEn}</span>`
+          : '';
       board.innerHTML = `
         <div class="player-header">
           <div class="player-ident">
             <span class="avatar-badge">${opp.avatar}</span>
             <span>${opp.name} ${isActive ? '⭐' : ''}</span>
+            ${heroBadge}
           </div>
           <div class="stats-badges">
             <span class="stat-pill stat-pill--sets">🏆 ${setsCount}/3</span>
@@ -570,7 +793,20 @@
       ? `<div style="font-size:1.8rem;">${topDiscard.emoji}</div><div>${lang === 'zh' ? topDiscard.nameZh : topDiscard.nameEn}</div>`
       : `<div style="font-size:1.5rem;">🗑️</div><div>${lang === 'zh' ? '棄牌堆' : 'Discard'}</div>`;
 
+    // Active Round Event Pill
+    const evPill = $('round-event-pill');
+    if (gameState.activeRoundEvent === 'half_rent') {
+      evPill.classList.remove('hidden');
+      evPill.textContent = lang === 'zh' ? '🎈 今輪租金半價！' : '🎈 Half-Price Rent!';
+    } else if (gameState.activeRoundEvent === 'turbo_4') {
+      evPill.classList.remove('hidden');
+      evPill.textContent = lang === 'zh' ? '⚡ 加速回合 (4步)!' : '⚡ Turbo 4 Moves!';
+    } else {
+      evPill.classList.add('hidden');
+    }
+
     // 3. Turn Info
+    const maxP = gameState.maxPlays || 3;
     if (gameState.phase === 'gameover') {
       const winner = gameState.players.find((p) => p.id === gameState.winnerId);
       $('turn-who').textContent = `🏆 ${winner ? winner.avatar + ' ' + winner.name : ''} ${lang === 'zh' ? '大獲全勝！' : 'WINS!'}`;
@@ -581,10 +817,10 @@
         activePlayer.id === myPlayerId
           ? `✨ ${t('yourTurn')} (${activePlayer.avatar} ${activePlayer.name})`
           : `${activePlayer.avatar} ${activePlayer.name} ${t('waitingTurn')}`;
-      const starsHtml = [0, 1, 2]
+      const starsHtml = Array.from({ length: maxP }, (_, i) => i)
         .map((i) => `<span class="star-dot ${i >= gameState.playsLeft ? 'used' : ''}">⚡</span>`)
         .join('');
-      $('moves-stars').innerHTML = `<span>${t('movesLeft')}:</span> ${starsHtml} <span>(${gameState.playsLeft}/3)</span>`;
+      $('moves-stars').innerHTML = `<span>${t('movesLeft')}:</span> ${starsHtml} <span>(${gameState.playsLeft}/${maxP})</span>`;
       $('btn-end-turn').disabled = !isMyTurn;
     }
 
@@ -599,7 +835,11 @@
     if (me) {
       $('my-board').classList.toggle('player-board--active', isMyTurn);
       $('my-avatar').textContent = me.avatar;
-      $('my-name').textContent = me.name;
+      const myHero = CARDS.AVATARS.find((a) => a.emoji === me.avatar);
+      $('my-name').innerHTML =
+        gameState.options && gameState.options.heroMode && myHero
+          ? `${me.name} <span class="hero-tag">🦄 ${lang === 'zh' ? myHero.powerZh : myHero.powerEn}</span>`
+          : me.name;
       const mySets = ENGINE.getCompleteSets(me).length;
       const myBank = ENGINE.getBankTotal(me);
       $('my-stats').innerHTML = `
@@ -1353,18 +1593,57 @@
   }
 
   function showVictoryModal() {
+    stopCountdownLoop();
     const winner = gameState.players.find((p) => p.id === gameState.winnerId);
     const isMe = winner && winner.id === myPlayerId;
+    if (mode === 'solo' && !winRecordedLocal && winner) {
+      winRecordedLocal = true;
+      recordLocalWin(winner);
+    }
+
+    const awards = ENGINE.getMatchAwards(gameState);
+    const awardsHtml = awards.length
+      ? `<div class="awards-grid">
+          ${awards
+            .map(
+              (a) => `<div class="award-card">
+                <div style="font-size:1.5rem;">${a.emoji}</div>
+                <div>${lang === 'zh' ? a.titleZh : a.titleEn}</div>
+                <div>${a.player.avatar} ${a.player.name} (${a.value})</div>
+              </div>`
+            )
+            .join('')}
+        </div>`
+      : '';
+
+    const lbData = mode === 'multi' ? roomLeaderboard : getLocalLeaderboard().slice(0, 5);
+    const lbHtml = lbData.length
+      ? `<div style="margin-top:10px;font-weight:900;">🏆 ${mode === 'multi' ? (lang === 'zh' ? '房間戰績排行榜' : 'Room Leaderboard') : (lang === 'zh' ? '戰績排行榜' : 'Leaderboard')}</div>
+         <div class="lb-list">
+           ${lbData
+             .map(
+               (r, i) => `<div class="lb-row">
+                 <span>${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`} ${r.avatar} ${r.name}</span>
+                 <span>🏆 ${r.wins}</span>
+               </div>`
+             )
+             .join('')}
+         </div>`
+      : '';
+
+    const canRematch = mode === 'solo' || (mode === 'multi' && multiHostId === myPlayerId);
     openModal(`
       <div style="text-align:center;">
-        <div style="font-size:4.2rem;animation:bounceFloat 1.5s infinite;">🏆</div>
-        <h2 class="modal-title" style="font-size:1.8rem;">
+        <div style="font-size:3.8rem;animation:bounceFloat 1.5s infinite;">🏆</div>
+        <h2 class="modal-title" style="font-size:1.7rem;">
           ${winner ? `${winner.avatar} ${winner.name}` : ''} ${lang === 'zh' ? '成為超級大富翁！' : 'WINS THE GAME!'}
         </h2>
         <p class="modal-desc">${isMe ? (lang === 'zh' ? '太勁啦！你最快集齊 3 套完整物業！🎉✨' : 'Awesome! You collected 3 full sets first! 🎉✨') : (lang === 'zh' ? '好精彩嘅一局！再挑戰一次啦！💪' : 'What a fun game! Ready for a rematch? 💪')}</p>
+        ${awardsHtml}
+        ${lbHtml}
         <div class="modal-actions" style="justify-content:center;">
           <button class="btn btn-lg btn-yellow" id="win-home">🏠 ${lang === 'zh' ? '返主頁' : 'Home'}</button>
-          ${mode === 'solo' ? `<button class="btn btn-lg btn-green" id="win-again">🔄 ${lang === 'zh' ? '再玩一局！' : 'Play Again!'}</button>` : ''}
+          ${canRematch ? `<button class="btn btn-lg btn-green" id="win-again">🔄 ${lang === 'zh' ? '再玩一局！' : 'Play Again!'}</button>` : ''}
         </div>
       </div>
     `);
@@ -1376,7 +1655,11 @@
     if (again) {
       again.onclick = () => {
         closeModal();
-        startSoloGame();
+        if (mode === 'solo') {
+          startSoloGame();
+        } else if (ws && ws.readyState === 1) {
+          ws.send(JSON.stringify({ type: 'play_again' }));
+        }
       };
     }
   }
